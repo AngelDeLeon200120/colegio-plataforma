@@ -7,7 +7,6 @@ import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/format';
 import { useCloseActivity, usePublishActivity, useReopenActivity } from '../hooks';
 import { DeleteActivityDialog } from './DeleteActivityDialog';
-import { DuplicateActivityDialog } from './DuplicateActivityDialog';
 
 export const STATUS = {
   DRAFT: { label: 'Borrador', tone: 'neutral' },
@@ -49,7 +48,6 @@ function ActionsMenu({ activity, onEdit }) {
   const publish = usePublishActivity();
   const close = useCloseActivity();
   const [deleting, setDeleting] = useState(false);
-  const [duplicating, setDuplicating] = useState(false);
   const reopen = useReopenActivity();
   const error = publish.error ?? close.error ?? reopen.error;
 
@@ -83,9 +81,6 @@ function ActionsMenu({ activity, onEdit }) {
           <button type="button" role="menuitem" className={item} onClick={() => (setOpen(false), onEdit(activity))}>
             Editar
           </button>
-          <button type="button" role="menuitem" className={item} onClick={() => (setOpen(false), setDuplicating(true))}>
-            Duplicar en otra sección
-          </button>
           {activity.status === 'DRAFT' && (
             <button type="button" role="menuitem" className={cn(item, 'font-medium text-emerald-700')} onClick={() => run('publish', publish)}>
               {confirm === 'publish' ? 'Confirmar: avisar a la sección' : 'Publicar'}
@@ -108,7 +103,6 @@ function ActionsMenu({ activity, onEdit }) {
         </div>
       )}
       {deleting && <DeleteActivityDialog activity={activity} onClose={() => setDeleting(false)} />}
-      {duplicating && <DuplicateActivityDialog activity={activity} onClose={() => setDuplicating(false)} />}
     </div>
   );
 }

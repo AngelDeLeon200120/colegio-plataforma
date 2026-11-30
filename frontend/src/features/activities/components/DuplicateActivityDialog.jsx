@@ -14,13 +14,22 @@ function toLocalInput(iso) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function DuplicateActivityDialog({ activity, onClose }) {
+export function DuplicateActivityDialog({ activities, onClose }) {
   const { data: courses = [], isLoading } = useMyCourses();
   const duplicate = useDuplicateActivity();
+  const [activityId, setActivityId] = useState(activities[0]?.id);
+  const activity = activities.find((item) => item.id === activityId) ?? activities[0];
   const [selected, setSelected] = useState([]);
   const [dueAt, setDueAt] = useState(toLocalInput(activity.dueAt));
   const [result, setResult] = useState(null);
   const dueId = useId();
+  const activityFieldId = useId();
+
+  const chooseActivity = (id) => {
+    const next = activities.find((item) => item.id === id);
+    setActivityId(id);
+    setDueAt(toLocalInput(next?.dueAt));
+  };
 
   const others = courses.filter((course) => course.id !== activity.course.id);
   const toggle = (courseId) =>
@@ -70,7 +79,7 @@ export function DuplicateActivityDialog({ activity, onClose }) {
       open
       onClose={onClose}
       title="Duplicar actividad"
-      description={activity.title}
+      description="Cópiala en otras secciones que das."
       footer={
         <>
           <Button onClick={onClose} disabled={duplicate.isPending}>
@@ -86,6 +95,24 @@ export function DuplicateActivityDialog({ activity, onClose }) {
       }
     >
       <div className="space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor={activityFieldId} className="block text-sm font-medium text-zinc-700">
+            ¿Qué actividad quieres duplicar?
+          </label>
+          <select
+            id={activityFieldId}
+            value={activity.id}
+            onChange={(event) => chooseActivity(Number(event.target.value))}
+            className={inputClass}
+          >
+            {activities.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {duplicate.error && (
           <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">
             <AlertCircle className="mt-0.5 size-4 shrink-0" /> {duplicate.error.message}

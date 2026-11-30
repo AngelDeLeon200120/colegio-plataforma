@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { AlertTriangle, ChevronRight, ClipboardList, Plus, Table2, Users, Video } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ClipboardList, Copy, Plus, Table2, Users, Video } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMyCourses } from '@/features/gradebook/hooks';
@@ -10,6 +10,7 @@ import { MeetingList, meetingPhase } from '@/features/meetings/MeetingList';
 import { cn } from '@/lib/cn';
 import { ActivityFormDialog } from '../components/ActivityFormDialog';
 import { ActivityRow } from '../components/ActivityRow';
+import { DuplicateActivityDialog } from '../components/DuplicateActivityDialog';
 import { useCourseReturn } from '../courseReturn';
 import { useActivitiesLive, useTeacherActivities } from '../hooks';
 
@@ -41,6 +42,7 @@ export function CoursePage() {
   const status = STATUS_FILTERS.some((filter) => filter.value === requestedStatus) ? requestedStatus : '';
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
+  const [duplicating, setDuplicating] = useState(false);
   const [meetingDialog, setMeetingDialog] = useState(null);
 
   const { data: courses = [], isLoading: loadingCourses } = useMyCourses();
@@ -130,9 +132,14 @@ export function CoursePage() {
           <div className="mt-5 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-zinc-500">Actividades de este curso: crea, publica y revisa entregas.</p>
-              <Button variant="primary" onClick={() => setForm({ activity: null })} disabled={!course}>
-                <Plus className="size-4" /> Nueva actividad
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button onClick={() => setDuplicating(true)} disabled={!list.length} title={list.length ? undefined : 'Primero crea una actividad'}>
+                  <Copy className="size-4" /> Duplicar actividad
+                </Button>
+                <Button variant="primary" onClick={() => setForm({ activity: null })} disabled={!course}>
+                  <Plus className="size-4" /> Nueva actividad
+                </Button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div role="tablist" aria-label="Estado" className="flex flex-wrap gap-1.5">
@@ -221,6 +228,7 @@ export function CoursePage() {
       {form && course && (
         <ActivityFormDialog key={form.activity?.id ?? 'new'} activity={form.activity} courses={courses} defaultCourseId={course.id} onClose={() => setForm(null)} />
       )}
+      {duplicating && list.length > 0 && <DuplicateActivityDialog activities={list} onClose={() => setDuplicating(false)} />}
       {meetingDialog && course && (
         <MeetingDialog key={meetingDialog.meeting?.id ?? 'new'} meeting={meetingDialog.meeting} courses={[course]} defaultCourseId={course.id} onClose={() => setMeetingDialog(null)} />
       )}

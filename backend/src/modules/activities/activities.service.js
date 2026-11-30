@@ -230,6 +230,64 @@ export const activitiesService = {
     return publicActivity(await activitiesRepository.findForStaff(activity.id));
   },
 
+  async duplicate(user, activityId, { courseIds, dueAt, publish }) {
+    const source = await loadActivity(user, activityId);
+    if (courseIds.includes(source.course.id)) {
+      throw AppError.validation([{ field: 'courseIds', issue: 'Elige otra sección: la actividad ya está en este curso' }]);
+    }
+
+    const targets = [];
+    for (const courseId of courseIds) {
+      const course = await academicRepository.findCourse(courseId);
+      if (!course) throw AppError.notFound('Curso no encontrado');
+      assertStaff(user, course.teacherId);
+      const unitId = await activitiesRepository.findActiveUnitForCourse(course.id);
+      if (!unitId) throw AppError.unprocessable('NO_ACTIVE_UNIT', `${course.name} no tiene una unidad activa`);
+      const unit = await academicRepository.findUnit(unitId);
+      assertUnitOpen(unit);
+      targets.push({ course, unit });
+    }
+
+    const fileIds = await activitiesRepository.listResourceFileIds(source.id);
+    const withColumn = source.inGradebook && source.maxScore > 0;
+    const ids = await withTransaction(async (connection, afterCommit) => {
+      const repo = activitiesRepository.withConnection(connection);
+      const created = [];
+      for (const { course, unit } of targets) {
+        const id = await repo.insert({
+          courseId: course.id,
+          unitId: unit.id,
+          createdBy: user.id,
+          title: source.title,
+          description: source.description,
+          type: source.type,
+          allowLate: source.allowLate,
+          maxScore: source.maxScore,
+          dueAt: dueAt !== undefined ? dueAt : source.dueAt,
+        });
+        await repo.linkResources(id, fileIds);
+        if (withColumn) {
+          await repo.insertLinkedGradeItem({
+            activityId: id,
+            courseId: course.id,
+            unitId: unit.id,
+            name: source.title,
+            maxScore: source.maxScore,
+            weight: Math.min(source.maxScore, 100),
+            createdBy: user.id,
+          });
+          afterCommit(() => emitColumnsChanged(course.id, unit.id, user));
+        }
+        if (publish) await publishInTransaction(connection, afterCommit, await repo.findForStaff(id));
+        created.push(id);
+      }
+      return created;
+    });
+
+    const activities = await Promise.all(ids.map((id) => activitiesRepository.findForStaff(id)));
+    return activities.map(publicActivity);
+  },
+
   async publish(user, activityId) {
     const activity = await loadActivity(user, activityId);
     assertUnitOpen(activity.unit);

@@ -20,6 +20,7 @@ export const activitiesApi = {
   },
 
   update: (activityId, body, force) => api(`/activities/${activityId}${force ? '?force=true' : ''}`, { method: 'PATCH', body }),
+  duplicate: (activityId, body) => api(`/activities/${activityId}/duplicate`, { method: 'POST', body }),
   publish: (activityId) => api(`/activities/${activityId}/publish`, { method: 'POST' }),
   close: (activityId) => api(`/activities/${activityId}/close`, { method: 'POST' }),
   reopen: (activityId) => api(`/activities/${activityId}/reopen`, { method: 'POST' }),

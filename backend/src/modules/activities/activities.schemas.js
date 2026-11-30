@@ -36,6 +36,16 @@ export const createBody = z.object({
   gradeWeight: z.coerce.number().min(0).max(100).optional(),
 });
 
+export const duplicateBody = z.object({
+  courseIds: z
+    .array(id)
+    .min(1, 'Elige al menos una sección')
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, 'Hay secciones repetidas'),
+  dueAt: z.coerce.date().nullable().optional(),
+  publish: z.boolean().default(false),
+});
+
 // Con notas en su columna del cuadro, eliminar exige confirmarlo
 export const removeQuery = z.object({
   force: z

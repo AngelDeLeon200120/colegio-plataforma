@@ -3,7 +3,7 @@ import { authorize } from '../../core/middleware/authorize.js';
 import { upload } from '../../core/middleware/upload.js';
 import { validate } from '../../core/middleware/validate.js';
 import { SUBMISSION_EXTENSIONS } from '../../core/security/fileSignature.js';
-import { activityParams, courseParams, createBody, listQuery, removeQuery, updateBody } from './activities.schemas.js';
+import { activityParams, courseParams, createBody, duplicateBody, listQuery, removeQuery, updateBody } from './activities.schemas.js';
 import { activitiesService } from './activities.service.js';
 
 export const activitiesRouter = Router();
@@ -29,6 +29,10 @@ activitiesRouter.post(
 
 activitiesRouter.patch('/activities/:activityId', staff, validate({ params: activityParams, body: updateBody, query: removeQuery }), async (req, res) => {
   res.json({ data: await activitiesService.update(req.user, req.valid.params.activityId, req.valid.body, req.valid.query) });
+});
+
+activitiesRouter.post('/activities/:activityId/duplicate', staff, validate({ params: activityParams, body: duplicateBody }), async (req, res) => {
+  res.status(201).json({ data: await activitiesService.duplicate(req.user, req.valid.params.activityId, req.valid.body) });
 });
 
 activitiesRouter.post('/activities/:activityId/publish', staff, validate({ params: activityParams }), async (req, res) => {

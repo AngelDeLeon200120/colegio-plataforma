@@ -151,6 +151,11 @@ class ActivitiesRepository extends BaseRepository {
     );
   }
 
+  async listResourceFileIds(activityId) {
+    const rows = await this.query('SELECT file_id FROM activity_files WHERE school_id = ? AND activity_id = ? ORDER BY file_id', [this.schoolId, activityId]);
+    return rows.map((row) => row.file_id);
+  }
+
   async copyApprovedScores(activityId, updatedBy) {
     await this.query(
       `INSERT INTO grade_scores (school_id, grade_item_id, student_id, score, updated_by)

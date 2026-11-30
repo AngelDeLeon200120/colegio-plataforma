@@ -187,13 +187,45 @@ export const activitiesService = {
     return publicActivity(await activitiesRepository.findForStaff(id));
   },
 
-  async update(user, activityId, changes) {
+  async update(user, activityId, { inGradebook, ...changes }, { force = false } = {}) {
     const activity = await loadActivity(user, activityId);
 
-    await withTransaction(async (connection) => {
+    await withTransaction(async (connection, afterCommit) => {
       const repo = activitiesRepository.withConnection(connection);
       await repo.update(activity.id, changes);
       if (changes.dueAt !== undefined && activity.status === 'PUBLISHED') await repo.rescheduleReminders(activity.id, changes.dueAt);
+      if (inGradebook === undefined) return;
+
+      const linked = await repo.lockLinkedGradeItems(activity.id);
+      if (inGradebook && !linked.count) {
+        if (activity.unit.status === 'CLOSED') {
+          throw AppError.unprocessable('UNIT_CLOSED', `${activity.unit.name} está cerrada: no se puede agregar su columna al cuadro de notas`);
+        }
+        const maxScore = changes.maxScore !== undefined ? changes.maxScore : activity.maxScore;
+        if (!maxScore) throw AppError.validation([{ field: 'maxScore', issue: 'Indica los puntos para sumarla al cuadro de notas' }]);
+        await repo.insertLinkedGradeItem({
+          activityId: activity.id,
+          courseId: activity.course.id,
+          unitId: activity.unit.id,
+          name: changes.title ?? activity.title,
+          maxScore,
+          weight: Math.min(maxScore, 100),
+          createdBy: user.id,
+        });
+        await repo.copyApprovedScores(activity.id, user.id);
+        afterCommit(() => emitColumnsChanged(activity.course.id, activity.unit.id, user));
+      } else if (!inGradebook && linked.count) {
+        if (activity.unit.status === 'CLOSED') {
+          throw AppError.unprocessable('UNIT_CLOSED', `${activity.unit.name} está cerrada: no se puede quitar su columna del cuadro de notas`);
+        }
+        if (linked.filled > 0 && !force) {
+          throw new AppError(409, 'HAS_SCORES', `Su columna del cuadro de notas tiene ${linked.filled} nota(s). Confirma para quitarla junto con sus notas.`, {
+            filled: linked.filled,
+          });
+        }
+        await repo.deleteLinkedGradeItems(activity.id);
+        afterCommit(() => emitColumnsChanged(activity.course.id, activity.unit.id, user));
+      }
     });
     return publicActivity(await activitiesRepository.findForStaff(activity.id));
   },

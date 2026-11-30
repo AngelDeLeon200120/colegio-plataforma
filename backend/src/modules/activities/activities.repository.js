@@ -4,7 +4,8 @@ const ACTIVITY_COLUMNS = `
   a.id, a.title, a.description, a.type, a.status, a.due_at, a.publish_at, a.max_score, a.allow_late, a.created_at,
   a.course_id, c.teacher_id, sub.name AS subject_name, sub.color AS subject_color,
   gl.short_name AS grade_name, sec.name AS section_name,
-  u.id AS unit_id, u.name AS unit_name, u.status AS unit_status`;
+  u.id AS unit_id, u.name AS unit_name, u.status AS unit_status,
+  EXISTS (SELECT 1 FROM grade_items gi WHERE gi.school_id = a.school_id AND gi.activity_id = a.id) AS in_gradebook`;
 
 const ACTIVITY_JOINS = `
   FROM activities a
@@ -25,6 +26,7 @@ function toActivity(row) {
     publishAt: row.publish_at,
     maxScore: row.max_score,
     allowLate: Boolean(row.allow_late),
+    inGradebook: Boolean(row.in_gradebook),
     createdAt: row.created_at,
     course: {
       id: row.course_id,
@@ -146,6 +148,18 @@ class ActivitiesRepository extends BaseRepository {
        SELECT ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1, ?
          FROM grade_items WHERE school_id = ? AND course_id = ? AND academic_unit_id = ?`,
       [this.schoolId, courseId, unitId, activityId, name.slice(0, 100), maxScore, weight, createdBy, this.schoolId, courseId, unitId],
+    );
+  }
+
+  async copyApprovedScores(activityId, updatedBy) {
+    await this.query(
+      `INSERT INTO grade_scores (school_id, grade_item_id, student_id, score, updated_by)
+       SELECT s.school_id, gi.id, s.student_id, s.score, ?
+         FROM submissions s
+         JOIN grade_items gi ON gi.school_id = s.school_id AND gi.activity_id = s.activity_id
+        WHERE s.school_id = ? AND s.activity_id = ? AND s.status = 'APPROVED' AND s.score IS NOT NULL AND s.score <= gi.max_score
+       ON DUPLICATE KEY UPDATE score = VALUES(score), updated_by = VALUES(updated_by)`,
+      [updatedBy, this.schoolId, activityId],
     );
   }
 

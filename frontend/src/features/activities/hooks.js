@@ -49,7 +49,7 @@ function useActivityMutation(mutationFn) {
 }
 
 export const useCreateActivity = () => useActivityMutation(({ courseId, ...input }) => activitiesApi.create(courseId, input));
-export const useUpdateActivity = () => useActivityMutation(({ activityId, ...body }) => activitiesApi.update(activityId, body));
+export const useUpdateActivity = () => useActivityMutation(({ activityId, force, ...body }) => activitiesApi.update(activityId, body, force));
 export const usePublishActivity = () => useActivityMutation(activitiesApi.publish);
 export const useCloseActivity = () => useActivityMutation(activitiesApi.close);
 export const useReopenActivity = () => useActivityMutation(activitiesApi.reopen);

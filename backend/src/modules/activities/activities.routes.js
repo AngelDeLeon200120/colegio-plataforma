@@ -27,8 +27,8 @@ activitiesRouter.post(
   },
 );
 
-activitiesRouter.patch('/activities/:activityId', staff, validate({ params: activityParams, body: updateBody }), async (req, res) => {
-  res.json({ data: await activitiesService.update(req.user, req.valid.params.activityId, req.valid.body) });
+activitiesRouter.patch('/activities/:activityId', staff, validate({ params: activityParams, body: updateBody, query: removeQuery }), async (req, res) => {
+  res.json({ data: await activitiesService.update(req.user, req.valid.params.activityId, req.valid.body, req.valid.query) });
 });
 
 activitiesRouter.post('/activities/:activityId/publish', staff, validate({ params: activityParams }), async (req, res) => {

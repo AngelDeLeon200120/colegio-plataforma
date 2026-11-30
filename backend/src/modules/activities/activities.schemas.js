@@ -51,6 +51,7 @@ export const updateBody = z
     dueAt: z.coerce.date().nullable(),
     allowLate: z.boolean(),
     maxScore: z.number().positive().max(999.99).nullable(),
+    inGradebook: z.boolean(),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'No hay cambios');

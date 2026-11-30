@@ -38,7 +38,8 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
   const [dueAt, setDueAt] = useState(editing ? toLocalInput(activity.dueAt) : defaultDue());
   const [maxScore, setMaxScore] = useState(activity?.maxScore != null ? String(activity.maxScore) : '');
   const [allowLate, setAllowLate] = useState(activity?.allowLate ?? true);
-  const [inGradebook, setInGradebook] = useState(false);
+  const [inGradebook, setInGradebook] = useState(editing ? activity.inGradebook : true);
+  const [confirmRemoval, setConfirmRemoval] = useState(null);
   const [files, setFiles] = useState([]);
   const [fileProblem, setFileProblem] = useState(null);
   const [showProblems, setShowProblems] = useState(false);
@@ -74,7 +75,7 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
     setFileProblem(problem);
   };
 
-  const save = async (publish) => {
+  const save = async (publish, force = false) => {
     if (!valid) {
       // En vez de un botón apagado sin explicación, se dice qué falta y se lleva al campo
       setShowProblems(true);
@@ -92,6 +93,8 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
           dueAt: dueIso,
           allowLate,
           maxScore: maxScoreValue,
+          ...(inGradebook !== activity.inGradebook && { inGradebook }),
+          force,
         });
       } else {
         await create.mutateAsync({
@@ -109,7 +112,11 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
         });
       }
       onClose();
-    } catch {
+    } catch (error) {
+      if (error.code === 'HAS_SCORES') {
+        setConfirmRemoval(error.details?.filled ?? 1);
+        return;
+      }
       // el error se muestra desde la mutación, arriba del formulario: se lleva a la vista
       requestAnimationFrame(() => document.getElementById(`${ids.title}-error`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
     }
@@ -153,7 +160,7 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
       }
     >
       <form onSubmit={(event) => event.preventDefault()} className="space-y-4">
-        {mutation.error && (
+        {mutation.error && mutation.error.code !== 'HAS_SCORES' && (
           <p id={`${ids.title}-error`} role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">
             <AlertCircle className="mt-0.5 size-4 shrink-0" /> {mutation.error.message}
           </p>
@@ -219,9 +226,41 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
             <label htmlFor={ids.max} className="block text-sm font-medium text-zinc-700">
               Puntos <span className="font-normal text-zinc-400">(opcional)</span>
             </label>
-            <input id={ids.max} value={maxScore} onChange={(e) => setMaxScore(e.target.value)} inputMode="decimal" placeholder="ej. 20" className={inputClass} />
+            <input id={ids.max} value={maxScore} onChange={(e) => setMaxScore(e.target.value)} inputMode="decimal" placeholder="ej. 100" className={inputClass} />
           </div>
         </div>
+
+        {(!editing || activity.unit.status !== 'CLOSED') && (
+          <div className="rounded-lg border border-zinc-200 p-3">
+            <label className="flex items-start gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={inGradebook}
+                onChange={(e) => {
+                  setInGradebook(e.target.checked);
+                  setConfirmRemoval(null);
+                }}
+                className="mt-0.5 size-4 accent-zinc-900"
+              />
+              <span>
+                <span className="font-medium text-zinc-900">Sumar al cuadro de notas</span>
+                <span className="block text-zinc-500">Crea su columna en la unidad; al aprobar una entrega con nota, se copia sola.</span>
+              </span>
+            </label>
+            {inGradebook && !(maxScoreValue > 0) && <p className="mt-2 pl-6.5 text-xs text-amber-700">Indica los puntos de la actividad.</p>}
+            {editing && inGradebook && !activity.inGradebook && (
+              <p className="mt-2 pl-6.5 text-xs text-zinc-500">Al guardar se crea su columna y se copian las notas de las entregas ya aprobadas.</p>
+            )}
+            {confirmRemoval !== null && (
+              <div role="alert" className="mt-2 ml-6.5 rounded-md bg-amber-50 p-2.5 text-xs text-amber-800 ring-1 ring-amber-200">
+                <p>Su columna tiene {confirmRemoval} nota(s) en el cuadro. Si la quitas, esas notas salen del cuadro (las entregas no cambian).</p>
+                <Button size="sm" variant="warning" className="mt-2" loading={mutation.isPending} onClick={() => save(false, true)}>
+                  Quitar columna y sus notas
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
 
         <label htmlFor={ids.late} className="flex items-start gap-2.5 text-sm">
           <input id={ids.late} type="checkbox" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} className="mt-0.5 size-4 accent-zinc-900" />
@@ -230,19 +269,6 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
             <span className="block text-zinc-500">Quedan marcadas como tardías. Si no, al vencer se avisa una sola vez que no se entregó.</span>
           </span>
         </label>
-
-        {!editing && (
-          <div className="rounded-lg border border-zinc-200 p-3">
-            <label className="flex items-start gap-2.5 text-sm">
-              <input type="checkbox" checked={inGradebook} onChange={(e) => setInGradebook(e.target.checked)} className="mt-0.5 size-4 accent-zinc-900" />
-              <span>
-                <span className="font-medium text-zinc-900">Sumar al cuadro de notas</span>
-                <span className="block text-zinc-500">Crea su columna en la unidad; al aprobar una entrega con nota, se copia sola.</span>
-              </span>
-            </label>
-            {inGradebook && !(maxScoreValue > 0) && <p className="mt-2 pl-6.5 text-xs text-amber-700">Indica los puntos de la actividad.</p>}
-          </div>
-        )}
 
         {!editing && (
           <div>

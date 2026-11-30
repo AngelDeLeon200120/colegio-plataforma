@@ -19,7 +19,7 @@ export const activitiesApi = {
     return api(`/courses/${courseId}/activities`, { method: 'POST', body: form });
   },
 
-  update: (activityId, body) => api(`/activities/${activityId}`, { method: 'PATCH', body }),
+  update: (activityId, body, force) => api(`/activities/${activityId}${force ? '?force=true' : ''}`, { method: 'PATCH', body }),
   publish: (activityId) => api(`/activities/${activityId}/publish`, { method: 'POST' }),
   close: (activityId) => api(`/activities/${activityId}/close`, { method: 'POST' }),
   reopen: (activityId) => api(`/activities/${activityId}/reopen`, { method: 'POST' }),

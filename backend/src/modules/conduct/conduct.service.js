@@ -106,28 +106,27 @@ export const conductService = {
 
       const name = `${student.firstName} ${student.lastName}`;
       const guardians = await repo.findGuardianIds(student.id);
+      const topic = category === 'OTRO' ? excerpt(description, 80) : CATEGORY_LABELS[category];
       const familyNotice = {
         AVISO: {
           priority: 'NORMAL',
-          title: `Aviso de conducta de ${student.firstName}: ${CATEGORY_LABELS[category]}`,
+          title: `Aviso de conducta de ${student.firstName}: ${topic}`,
           body: `${excerpt(description)} · Primer aviso del ciclo. Si se repite, quedará como reporte escrito.`,
         },
         ESCRITO: {
           priority: 'HIGH',
-          title: `Reporte escrito de ${student.firstName}: ${CATEGORY_LABELS[category]}`,
+          title: `Reporte escrito de ${student.firstName}: ${topic}`,
           body: `${excerpt(description)} · Queda como reporte escrito en su expediente. Al siguiente, la institución citará a reunión con la familia.`,
         },
         REUNION: {
           priority: 'HIGH',
-          title: `Reporte de conducta de ${student.firstName}: ${CATEGORY_LABELS[category]}`,
+          title: `Reporte de conducta de ${student.firstName}: ${topic}`,
           body: `${excerpt(description)} · Es el ${count}.º reporte del ciclo.`,
         },
       }[stage];
       if (grave) {
-        familyNotice.title = `Reporte grave de ${student.firstName}: ${CATEGORY_LABELS[category]}`;
+        familyNotice.title = `Reporte grave de ${student.firstName}: ${topic}`;
         familyNotice.body = `${excerpt(description)} · Por su gravedad, la institución citará a reunión con la familia.`;
-      } else if (severity === 'MODERADO') {
-        familyNotice.title = `${familyNotice.title} (moderado)`;
       }
       const notifications = await notificationsService.createForUsers(connection, guardians, {
         type: stage === 'ESCRITO' ? 'CONDUCT_WRITTEN' : 'CONDUCT_REPORT',
@@ -138,6 +137,21 @@ export const conductService = {
         actionUrl: `/my/conduct?student=${student.id}`,
         dedupeKey: `conduct:${reportId}`,
       });
+
+      if (student.userId) {
+        notifications.push(
+          ...(await notificationsService.createForUsers(connection, [student.userId], {
+            type: 'CONDUCT_REPORT',
+            priority: grave ? 'HIGH' : 'NORMAL',
+            title: `${grave ? 'Reporte grave' : 'Reporte de conducta'}: ${topic}`,
+            body: grave ? `${excerpt(description)} · La institución citará a reunión con tu familia.` : excerpt(description),
+            entityType: 'conduct_report',
+            entityId: reportId,
+            actionUrl: '/my/conduct',
+            dedupeKey: `conduct-student:${reportId}`,
+          })),
+        );
+      }
 
       if (followupId) {
         notifications.push(
@@ -238,8 +252,15 @@ export const conductService = {
   },
 
   /** Vista de la familia: reportes vigentes, contador y seguimientos (sin notas internas). */
-  async family(user, { studentId }) {
-    await resolveFamilyStudent(user, studentId);
+  async family(user, { studentId: requested }) {
+    let studentId = requested;
+    if (user.role === 'STUDENT') {
+      studentId = await conductRepository.findOwnStudentId(user.id);
+      if (!studentId) throw AppError.notFound('Estudiante no encontrado');
+    } else {
+      if (!studentId) throw AppError.validation([{ field: 'studentId', issue: 'Indica el estudiante' }]);
+      await resolveFamilyStudent(user, studentId);
+    }
     const yearId = await activeYear();
     const [reports, followups] = await Promise.all([
       conductRepository.listStudentReports(studentId, yearId),

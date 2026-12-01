@@ -72,6 +72,7 @@ const NAVIGATION_BY_ROLE = {
     { to: '/dashboard', label: 'Resumen', icon: LayoutDashboard },
     { to: '/my/activities', label: 'Mis tareas', icon: ClipboardCheck },
     { to: '/my/grades', label: 'Mis notas', icon: Award },
+    { to: '/my/conduct', label: 'Mis reportes', icon: ShieldAlert },
     meetingsItem,
     calendarItem,
     messagesItem,

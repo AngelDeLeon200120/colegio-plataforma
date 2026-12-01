@@ -92,13 +92,13 @@ export const router = createBrowserRouter([
               { path: 'my/activities', element: <MyActivitiesPage /> },
               { path: 'my/activities/:activityId', element: <MyActivityPage /> },
               { path: 'my/grades', element: <ReportCardPage /> },
+              { path: 'my/conduct', element: <FamilyConductPage /> },
             ],
           },
           {
             element: <RequireAuth roles={['PARENT']} />,
             children: [
               { path: 'finance', element: <FamilyFinancePage /> },
-              { path: 'my/conduct', element: <FamilyConductPage /> },
             ],
           },
           {

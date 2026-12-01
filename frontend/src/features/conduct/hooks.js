@@ -15,7 +15,7 @@ export const conductApi = {
   void: (reportId, reason) => api(`/conduct/reports/${reportId}/void`, { method: 'POST', body: { reason } }),
   followups: (params = {}) => api(`/conduct/followups${query(params)}`),
   updateFollowup: (followupId, body) => api(`/conduct/followups/${followupId}`, { method: 'PATCH', body }),
-  family: (studentId) => api(`/me/conduct?studentId=${studentId}`),
+  family: (studentId) => api(`/me/conduct${query({ studentId })}`),
 };
 
 export const conductKeys = { all: ['conduct'] };
@@ -34,8 +34,8 @@ export function useConductLive() {
 export const useConductStudents = (params) => useQuery({ queryKey: ['conduct', 'students', params], queryFn: () => conductApi.students(params) });
 export const useConductReports = (params) => useQuery({ queryKey: ['conduct', 'reports', params], queryFn: () => conductApi.reports(params) });
 export const useFollowups = (params) => useQuery({ queryKey: ['conduct', 'followups', params], queryFn: () => conductApi.followups(params) });
-export const useFamilyConduct = (studentId) =>
-  useQuery({ queryKey: ['conduct', 'family', String(studentId)], queryFn: () => conductApi.family(studentId), enabled: Boolean(studentId) });
+export const useFamilyConduct = (studentId, { enabled = Boolean(studentId) } = {}) =>
+  useQuery({ queryKey: ['conduct', 'family', String(studentId ?? 'me')], queryFn: () => conductApi.family(studentId), enabled });
 
 function useConductMutation(mutationFn) {
   const queryClient = useQueryClient();

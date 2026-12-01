@@ -13,7 +13,8 @@ import { useAuthStore } from '@/features/auth/store';
 /** Familia: los reportes de conducta de su hijo o hija, el contador y el seguimiento de la institución. */
 export function FamilyConductPage() {
   const { children, studentId, selectStudent } = useViewedStudent();
-  const { data, isLoading, isError, error } = useFamilyConduct(studentId);
+  const isStudent = useAuthStore((state) => state.user?.role) === 'STUDENT';
+  const { data, isLoading, isError, error } = useFamilyConduct(studentId, { enabled: isStudent || Boolean(studentId) });
   const schoolName = useAuthStore((state) => state.user?.school.name);
   useConductLive();
   const child = children.find((item) => item.id === studentId);
@@ -24,15 +25,15 @@ export function FamilyConductPage() {
     <div className="mx-auto w-full max-w-3xl overflow-y-auto px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-normal text-zinc-900">Reportes de conducta {child && `de ${child.firstName}`}</h1>
+          <h1 className="text-2xl font-normal text-zinc-900">{isStudent ? 'Mis reportes de conducta' : <>Reportes de conducta {child && `de ${child.firstName}`}</>}</h1>
           <p className="mt-0.5 text-sm text-zinc-500">Reportes de docentes y de la administración durante el ciclo.</p>
         </div>
-        <StudentSwitcher students={children} studentId={studentId} onChange={selectStudent} />
+        {!isStudent && <StudentSwitcher students={children} studentId={studentId} onChange={selectStudent} />}
       </header>
 
-      {!studentId && <p className="mt-6 text-sm text-zinc-500">Tu cuenta aún no está vinculada a ningún estudiante.</p>}
+      {!isStudent && !studentId && <p className="mt-6 text-sm text-zinc-500">Tu cuenta aún no está vinculada a ningún estudiante.</p>}
       {isError && <p className="mt-6 text-sm text-red-600">{error.message}</p>}
-      {isLoading && studentId && <Skeleton className="mt-6 h-40 w-full rounded-xl" />}
+      {isLoading && (isStudent || studentId) && <Skeleton className="mt-6 h-40 w-full rounded-xl" />}
 
       {data && (
         <div className="mt-6 space-y-5">
@@ -92,21 +93,22 @@ export function FamilyConductPage() {
               <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
                 {data.reports.map((report) => {
                   const look = CATEGORIES[report.category] ?? CATEGORIES.OTRO;
+                  const other = report.category === 'OTRO';
                   return (
                     <li key={report.id} className="flex gap-3 px-4 py-3">
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-full text-white" style={{ backgroundColor: look.color }} aria-hidden>
                         <look.icon className="size-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-900">
-                          {look.label} <SeverityBadge severity={report.severity} /> <StageBadge stage={report.stage} />
+                        <p className={cn('flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-900', other && 'whitespace-pre-wrap')}>
+                          {other ? report.description : look.label} {report.severity === 'GRAVE' && <SeverityBadge severity="GRAVE" />} <StageBadge stage={report.stage} />
                         </p>
-                        <p className="text-sm whitespace-pre-wrap text-zinc-700">{report.description}</p>
+                        {!other && <p className="text-sm whitespace-pre-wrap text-zinc-700">{report.description}</p>}
                         <p className="mt-1 text-xs text-zinc-500">
                           {formatDate(report.incidentDate)} · {report.reportedBy.name}
                         </p>
                       </div>
-                      <PrintWrittenButton report={report} schoolName={schoolName} />
+                      {!isStudent && <PrintWrittenButton report={report} schoolName={schoolName} />}
                     </li>
                   );
                 })}

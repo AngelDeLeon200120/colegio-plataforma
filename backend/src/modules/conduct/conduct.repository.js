@@ -61,7 +61,7 @@ class ConductRepository extends BaseRepository {
   /** Estudiante con su sección del ciclo activo. */
   async findEnrolledStudent(studentId, yearId) {
     const row = await this.one(
-      `SELECT st.id, st.first_name, st.last_name, e.section_id, sec.homeroom_teacher_id, CONCAT(gl.short_name, ' ', sec.name) AS section_name
+      `SELECT st.id, st.user_id, st.first_name, st.last_name, e.section_id, sec.homeroom_teacher_id, CONCAT(gl.short_name, ' ', sec.name) AS section_name
          FROM students st
          JOIN enrollments e   ON e.school_id = st.school_id AND e.student_id = st.id AND e.academic_year_id = ? AND e.status = 'ACTIVE'
          JOIN sections sec    ON sec.school_id = e.school_id AND sec.id = e.section_id
@@ -72,6 +72,7 @@ class ConductRepository extends BaseRepository {
     return (
       row && {
         id: row.id,
+        userId: row.user_id,
         firstName: row.first_name,
         lastName: row.last_name,
         sectionId: row.section_id,
@@ -265,6 +266,11 @@ class ConductRepository extends BaseRepository {
   async findAdminIds() {
     const rows = await this.query(`SELECT id FROM users WHERE school_id = ? AND role = 'ADMIN' AND status = 'ACTIVE' AND deleted_at IS NULL`, [this.schoolId]);
     return rows.map((row) => row.id);
+  }
+
+  async findOwnStudentId(userId) {
+    const row = await this.one(`SELECT id FROM students WHERE school_id = ? AND user_id = ? AND status = 'ACTIVE'`, [this.schoolId, userId]);
+    return row?.id ?? null;
   }
 
   async isGuardian(guardianId, studentId) {

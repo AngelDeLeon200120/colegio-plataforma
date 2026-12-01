@@ -288,7 +288,7 @@ Crear un evento, cambiarle fecha, hora o sección, o cancelarlo (si aún no pas�
 | POST | `/conduct/reports/:id/void` | A | `{ reason }`: anula (no borra); deja de contar |
 | GET | `/conduct/followups?status=` | T*, A | Seguimientos (PENDIENTE, PROGRAMADO, RESUELTO) |
 | PATCH | `/conduct/followups/:id` | A | `{ status, decision (CITA_FAMILIA|REUNION_TUTOR|OTRA), meetingAt, notes, outcome }`. Al fijar fecha, la familia recibe la citación |
-| GET | `/me/conduct?studentId=` | P (de sus hijos) | Reportes vigentes, contador y seguimientos (sin notas internas) |
+| GET | `/me/conduct?studentId=` | P (de sus hijos), S (los suyos) | Reportes vigentes, contador y seguimientos (sin notas internas). Familia: `studentId` obligatorio; estudiante: siempre los suyos (se ignora `studentId`). Al crearse un reporte, el estudiante también recibe su notificación (`CONDUCT_REPORT`, enlace a `/my/conduct`). En la vista de familia y estudiante solo se muestra la etiqueta Grave, y un reporte "Otro" se titula con su descripción |
 
 Cada reporte guarda su **etapa** según cuántos lleva el estudiante en el ciclo: 1.º `AVISO` (aviso a la familia), 2.º `ESCRITO` (reporte escrito: notificación formal `CONDUCT_WRITTEN`, HIGH, y constancia imprimible), 3.º `REUNION` (se abre el seguimiento para citar a tutores o familia). Luego se repite (4.º aviso, 5.º escrito, 6.º reunión).
 

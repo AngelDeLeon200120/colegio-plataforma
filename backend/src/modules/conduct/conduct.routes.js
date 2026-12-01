@@ -65,6 +65,6 @@ conductRouter.patch('/conduct/followups/:followupId', admin, validate({ params: 
   res.json({ data: await conductService.updateFollowup(req.user, req.valid.params.followupId, req.valid.body) });
 });
 
-conductRouter.get('/me/conduct', authorize('PARENT'), validate({ query: z.object({ studentId: id }) }), async (req, res) => {
+conductRouter.get('/me/conduct', authorize('PARENT', 'STUDENT'), validate({ query: z.object({ studentId: id.optional() }) }), async (req, res) => {
   res.json({ data: await conductService.family(req.user, req.valid.query) });
 });

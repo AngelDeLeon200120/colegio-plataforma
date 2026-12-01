@@ -284,7 +284,7 @@ Crear un evento, cambiarle fecha, hora o sección, o cancelarlo (si aún no pas�
 |---|---|---|---|
 | GET | `/conduct/students?sectionId=` | T*, A | Estudiantes que la persona puede reportar (docente: sus secciones) con `reportCount` del ciclo y estado del último seguimiento |
 | GET | `/conduct/reports?studentId=&sectionId=&category=&includeVoid=` | T*, A | Reportes del ciclo activo |
-| POST | `/conduct/reports` | T*, A | `{ studentId, category (LLEGADA_TARDE|FALTA_RESPETO|INDISCIPLINA|CELULAR|TAREA_COPIADA|OTRO), description, incidentDate }`. Avisa a la familia. Al llegar a 3 reportes en el ciclo (y 6, 9...) abre un seguimiento y avisa a administración y docente guía |
+| POST | `/conduct/reports` | T*, A | `{ studentId, category (LLEGADA_TARDE|FALTA_RESPETO|INDISCIPLINA|CELULAR|TAREA_COPIADA|OTRO), severity (LEVE|MODERADO|GRAVE, obligatorio), description, incidentDate }`. Avisa a la familia. Al llegar a 3 reportes en el ciclo (y 6, 9...) abre un seguimiento y avisa a administración y docente guía. Un reporte `GRAVE` queda en etapa `REUNION` y abre el seguimiento de inmediato (`reason: GRAVE`); los siguientes siguen contando normal. Los reportes devuelven `severity` y los seguimientos `reason` (`UMBRAL` o `GRAVE`) |
 | POST | `/conduct/reports/:id/void` | A | `{ reason }`: anula (no borra); deja de contar |
 | GET | `/conduct/followups?status=` | T*, A | Seguimientos (PENDIENTE, PROGRAMADO, RESUELTO) |
 | PATCH | `/conduct/followups/:id` | A | `{ status, decision (CITA_FAMILIA|REUNION_TUTOR|OTRA), meetingAt, notes, outcome }`. Al fijar fecha, la familia recibe la citación |

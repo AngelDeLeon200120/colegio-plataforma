@@ -5,7 +5,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
 import { useConductStudents, useCreateReport } from './hooks';
-import { CATEGORIES, stageFor } from './model';
+import { CATEGORIES, SEVERITIES, stageFor } from './model';
 
 const todayInput = () => new Date().toLocaleDateString('en-CA');
 
@@ -21,6 +21,7 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
   const [sectionId, setSectionId] = useState('');
   const [studentId, setStudentId] = useState(defaultStudentId ? String(defaultStudentId) : '');
   const [category, setCategory] = useState('');
+  const [severity, setSeverity] = useState('');
   const [description, setDescription] = useState('');
   const [incidentDate, setIncidentDate] = useState(todayInput());
   const [showProblems, setShowProblems] = useState(false);
@@ -29,10 +30,12 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
   const visible = students.filter((student) => String(student.section.id) === effectiveSection);
   const selected = students.find((student) => String(student.id) === studentId);
   const nextCount = selected ? selected.reportCount + 1 : null;
+  const nextStage = severity === 'GRAVE' ? 'REUNION' : stageFor(nextCount);
 
   const problems = [
     !selected && 'Elige el estudiante.',
     !category && 'Elige el tipo de reporte.',
+    !severity && 'Elige si es leve, moderado o grave.',
     description.trim().length < 5 && 'Escribe qué fue lo que pasó.',
     !incidentDate && 'Indica la fecha.',
   ].filter(Boolean);
@@ -40,7 +43,7 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
   const save = () => {
     if (problems.length) return setShowProblems(true);
     create.mutate(
-      { studentId: Number(studentId), category, description: description.trim(), incidentDate },
+      { studentId: Number(studentId), category, severity, description: description.trim(), incidentDate },
       { onSuccess: (result) => (onCreated ? onCreated(result, selected) : onClose()) },
     );
   };
@@ -110,17 +113,17 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
           <p
             className={cn(
               'flex items-start gap-2 rounded-lg px-3 py-2 text-xs ring-1',
-              { AVISO: 'bg-blue-50 text-blue-800 ring-blue-100', ESCRITO: 'bg-amber-50 text-amber-900 ring-amber-200', REUNION: 'bg-red-50 text-red-800 ring-red-100' }[stageFor(nextCount)],
+              { AVISO: 'bg-blue-50 text-blue-800 ring-blue-100', ESCRITO: 'bg-amber-50 text-amber-900 ring-amber-200', REUNION: 'bg-red-50 text-red-800 ring-red-100' }[nextStage],
             )}
           >
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-            {
-              {
-                AVISO: `Será el reporte ${nextCount} del ciclo: aviso a la familia.`,
-                ESCRITO: `Será el reporte ${nextCount} del ciclo: queda como REPORTE ESCRITO y se notifica formalmente a la familia.`,
-                REUNION: `Será el reporte ${nextCount} del ciclo: se cita a REUNIÓN con los tutores o la familia (la administración programa la fecha).`,
-              }[stageFor(nextCount)]
-            }
+            {severity === 'GRAVE'
+              ? `Reporte GRAVE (será el ${nextCount} del ciclo): se cita de inmediato a REUNIÓN con los tutores o la familia.`
+              : {
+                  AVISO: `Será el reporte ${nextCount} del ciclo: aviso a la familia.`,
+                  ESCRITO: `Será el reporte ${nextCount} del ciclo: queda como REPORTE ESCRITO y se notifica formalmente a la familia.`,
+                  REUNION: `Será el reporte ${nextCount} del ciclo: se cita a REUNIÓN con los tutores o la familia (la administración programa la fecha).`,
+                }[nextStage]}
           </p>
         )}
 
@@ -143,6 +146,30 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
               </button>
             ))}
           </div>
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-zinc-700">Nivel</p>
+          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Nivel">
+            {Object.entries(SEVERITIES).map(([key, item]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={severity === key}
+                onClick={() => setSeverity(key)}
+                className={cn(
+                  'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
+                  severity === key
+                    ? { green: 'border-emerald-600 bg-emerald-50 text-emerald-800', amber: 'border-amber-500 bg-amber-50 text-amber-900', red: 'border-red-600 bg-red-50 text-red-700' }[item.tone]
+                    : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100',
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {severity && <p className="mt-1.5 text-xs text-zinc-500">{SEVERITIES[severity].hint}</p>}
         </div>
 
         <Field label="¿Qué fue lo que pasó?">

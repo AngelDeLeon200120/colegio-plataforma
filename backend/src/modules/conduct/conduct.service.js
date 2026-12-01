@@ -24,6 +24,8 @@ export const DECISION_LABELS = {
 
 const STAFF = ['TEACHER', 'ADMIN'];
 
+export const SEVERITY_LABELS = { LEVE: 'Leve', MODERADO: 'Moderado', GRAVE: 'Grave' };
+
 export const STAGE_LABELS = { AVISO: 'Aviso', ESCRITO: 'Reporte escrito', REUNION: 'Reunión con tutores o familia' };
 
 /** Etapa según cuántos reportes lleva en el ciclo: 1 aviso, 2 escrito, 3 reunión; 4 aviso otra vez... */
@@ -71,7 +73,7 @@ export const conductService = {
    * Nuevo reporte. Avisa a la familia y, si el estudiante llega a 3 (6, 9...) reportes en el ciclo,
    * abre un seguimiento y avisa a la administración y al docente guía.
    */
-  async create(user, { studentId, category, description, incidentDate }) {
+  async create(user, { studentId, category, severity, description, incidentDate }) {
     const yearId = await activeYear();
     const student = await conductRepository.findEnrolledStudent(studentId, yearId);
     if (!student) throw AppError.notFound('Estudiante no encontrado en el ciclo activo');
@@ -86,18 +88,21 @@ export const conductService = {
       const before = await repo.countActiveForUpdate(student.id, yearId);
       const count = before + 1;
       // 1.º aviso · 2.º reporte escrito · 3.º reunión con tutores o familia (y se repite)
-      const stage = stageFor(count);
+      const grave = severity === 'GRAVE';
+      const stage = grave ? 'REUNION' : stageFor(count);
       const reportId = await repo.insertReport({
         yearId,
         studentId: student.id,
         sectionId: student.sectionId,
         category,
+        severity,
         description,
         stage,
         incidentDate,
         reportedBy: user.id,
       });
-      const followupId = stage === 'REUNION' ? await repo.openFollowup({ yearId, studentId: student.id, reportCount: count }) : null;
+      const followupId =
+        stage === 'REUNION' ? await repo.openFollowup({ yearId, studentId: student.id, reportCount: count, reason: grave ? 'GRAVE' : 'UMBRAL' }) : null;
 
       const name = `${student.firstName} ${student.lastName}`;
       const guardians = await repo.findGuardianIds(student.id);
@@ -118,6 +123,12 @@ export const conductService = {
           body: `${excerpt(description)} · Es el ${count}.º reporte del ciclo.`,
         },
       }[stage];
+      if (grave) {
+        familyNotice.title = `Reporte grave de ${student.firstName}: ${CATEGORY_LABELS[category]}`;
+        familyNotice.body = `${excerpt(description)} · Por su gravedad, la institución citará a reunión con la familia.`;
+      } else if (severity === 'MODERADO') {
+        familyNotice.title = `${familyNotice.title} (moderado)`;
+      }
       const notifications = await notificationsService.createForUsers(connection, guardians, {
         type: stage === 'ESCRITO' ? 'CONDUCT_WRITTEN' : 'CONDUCT_REPORT',
         ...familyNotice,
@@ -133,7 +144,9 @@ export const conductService = {
           ...(await notificationsService.createForUsers(connection, guardians, {
             type: 'CONDUCT_FOLLOWUP',
             priority: 'HIGH',
-            title: `Reunión con la familia: ${student.firstName} llegó a ${count} reportes`,
+            title: grave
+              ? `Reunión con la familia: reporte grave de ${student.firstName}`
+              : `Reunión con la familia: ${student.firstName} llegó a ${count} reportes`,
             body: 'La institución citará a una reunión con los tutores o la familia. Les avisaremos la fecha.',
             entityType: 'conduct_followup',
             entityId: followupId,
@@ -147,7 +160,7 @@ export const conductService = {
           ...(await notificationsService.createForUsers(connection, staff, {
             type: 'CONDUCT_FOLLOWUP',
             priority: 'HIGH',
-            title: `${name} (${student.sectionName}) llegó a ${count} reportes`,
+            title: grave ? `Reporte grave de ${name} (${student.sectionName})` : `${name} (${student.sectionName}) llegó a ${count} reportes`,
             body: 'Programar la reunión con los tutores o la familia (o decidir otra medida).',
             entityType: 'conduct_followup',
             entityId: followupId,
@@ -161,7 +174,7 @@ export const conductService = {
         notificationsService.publish(notifications);
         announce(user);
       });
-      return { id: reportId, reportCount: count, stage, followupOpened: Boolean(followupId), threshold: FOLLOWUP_THRESHOLD };
+      return { id: reportId, reportCount: count, severity, stage, followupOpened: Boolean(followupId), threshold: FOLLOWUP_THRESHOLD };
     });
     return result;
   },

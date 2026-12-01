@@ -9,6 +9,12 @@ export const CATEGORIES = {
   OTRO: { label: 'Otro', icon: HelpCircle, color: '#52525b' },
 };
 
+export const SEVERITIES = {
+  LEVE: { label: 'Leve', tone: 'green', hint: 'Cuenta como un reporte más.' },
+  MODERADO: { label: 'Moderado', tone: 'amber', hint: 'Cuenta como un reporte más; la familia lo ve marcado como moderado.' },
+  GRAVE: { label: 'Grave', tone: 'red', hint: 'Se cita de inmediato a reunión con los tutores o la familia.' },
+};
+
 export const DECISIONS = {
   CITA_FAMILIA: 'Citación a la familia',
   REUNION_TUTOR: 'Reunión con el tutor',

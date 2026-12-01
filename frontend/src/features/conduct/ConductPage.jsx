@@ -12,7 +12,7 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { FollowupDialog } from './FollowupDialog';
 import { useConductLive, useConductReports, useConductStudents, useFollowups, useVoidReport } from './hooks';
 import { CATEGORIES, DECISIONS, FOLLOWUP_STATUS, STAGES, counterTone, stageFor } from './model';
-import { PrintWrittenButton, StageBadge, StageSteps } from './StageSteps';
+import { PrintWrittenButton, SeverityBadge, StageBadge, StageSteps } from './StageSteps';
 import { useAuthStore } from '@/features/auth/store';
 import { NewReportDialog } from './NewReportDialog';
 
@@ -88,9 +88,9 @@ function StudentsTab({ onReport, onOpenStudent }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className={chip(!sectionId)} onClick={() => setSectionId('')}>
+        {/* <button type="button" className={chip(!sectionId)} onClick={() => setSectionId('')}>
           Todas las secciones
-        </button>
+        </button> */}
         {sections.map((section) => (
           <button key={section.id} type="button" className={chip(sectionId === String(section.id))} onClick={() => setSectionId(String(section.id))}>
             {section.name}
@@ -188,6 +188,7 @@ function ReportsTab({ studentFilter, onClearStudent }) {
                       {report.student.lastName}, {report.student.firstName}
                     </span>
                     <span className="text-zinc-500">· {CATEGORIES[report.category].label}</span>
+                    <SeverityBadge severity={report.severity} />
                     {!voided && <StageBadge stage={report.stage} />}
                     {voided && <Badge tone="neutral">Anulado</Badge>}
                   </p>
@@ -243,7 +244,7 @@ function FollowupsTab() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-zinc-900">
                     {followup.student.lastName}, {followup.student.firstName}
-                    <span className="font-normal text-zinc-500"> · {followup.section?.name} · {followup.reportCount} reportes</span>
+                    <span className="font-normal text-zinc-500"> · {followup.section?.name} · {followup.reason === 'GRAVE' ? 'reporte grave' : `${followup.reportCount} reportes`}</span>
                   </p>
                   <p className="text-xs text-zinc-500">
                     {followup.decision ? DECISIONS[followup.decision] : 'Sin medida todavía'}
@@ -351,6 +352,12 @@ export function ConductPage() {
                 text: `${name} llegó a ${result.reportCount} reportes: ${result.followupOpened ? 'se abrió el seguimiento para citar a reunión con tutores o familia' : 'ya tiene un seguimiento de reunión'}.`,
               },
             };
+            if (result.severity === 'GRAVE') {
+              return setNotice({
+                alert: true,
+                text: `Reporte grave de ${name}: ${result.followupOpened ? 'se abrió el seguimiento para citar de inmediato a reunión con tutores o familia' : 'ya tiene un seguimiento de reunión'}.`,
+              });
+            }
             setNotice(texts[result.stage] ?? texts.AVISO);
           }}
         />

@@ -2,7 +2,7 @@ import { Printer } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
-import { CATEGORIES, STAGES } from './model';
+import { CATEGORIES, SEVERITIES, STAGES } from './model';
 
 /** Las 3 etapas, marcando hasta dónde llegó (count = reportes vigentes en el ciclo). */
 export function StageSteps({ count, className }) {
@@ -38,6 +38,11 @@ export function StageBadge({ stage }) {
   return <Badge tone={STAGES[stage].tone}>{STAGES[stage].label}</Badge>;
 }
 
+export function SeverityBadge({ severity }) {
+  if (!severity || !SEVERITIES[severity]) return null;
+  return <Badge tone={SEVERITIES[severity].tone}>{SEVERITIES[severity].label}</Badge>;
+}
+
 const escape = (text) => String(text ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 /**
@@ -67,6 +72,7 @@ export function printWrittenReport({ report, schoolName }) {
     ${report.section ? `<tr><td>Sección</td><td>${escape(report.section.name)}</td></tr>` : ''}
     <tr><td>Fecha del hecho</td><td>${escape(formatDate(report.incidentDate, { day: 'numeric', month: 'long', year: 'numeric' }))}</td></tr>
     <tr><td>Tipo</td><td>${escape(category)}</td></tr>
+    ${report.severity && SEVERITIES[report.severity] ? `<tr><td>Nivel</td><td>${escape(SEVERITIES[report.severity].label)}</td></tr>` : ''}
     <tr><td>Reportado por</td><td>${escape(report.reportedBy.name)}</td></tr>
   </table>
   <p><strong>Descripción de lo ocurrido</strong></p>

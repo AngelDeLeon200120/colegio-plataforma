@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { useConductLive, useFamilyConduct } from './hooks';
 import { CATEGORIES, DECISIONS, FOLLOWUP_STATUS, counterTone } from './model';
-import { PrintWrittenButton, StageBadge, StageSteps } from './StageSteps';
+import { PrintWrittenButton, SeverityBadge, StageBadge, StageSteps } from './StageSteps';
 import { useAuthStore } from '@/features/auth/store';
 
 /** Familia: los reportes de conducta de su hijo o hija, el contador y el seguimiento de la institución. */
@@ -78,7 +78,7 @@ export function FamilyConductPage() {
             .map((followup) => (
               <section key={followup.id} className="rounded-xl border border-emerald-200 bg-white p-4 text-sm">
                 <p className="flex items-center gap-2 font-semibold text-zinc-900">
-                  <CheckCircle2 className="size-4 text-emerald-600" /> Acuerdos ({followup.reportCount} reportes)
+                  <CheckCircle2 className="size-4 text-emerald-600" /> Acuerdos ({followup.reason === 'GRAVE' ? 'reporte grave' : `${followup.reportCount} reportes`})
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-zinc-700">{followup.outcome}</p>
               </section>
@@ -99,7 +99,7 @@ export function FamilyConductPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-zinc-900">
-                          {look.label} <StageBadge stage={report.stage} />
+                          {look.label} <SeverityBadge severity={report.severity} /> <StageBadge stage={report.stage} />
                         </p>
                         <p className="text-sm whitespace-pre-wrap text-zinc-700">{report.description}</p>
                         <p className="mt-1 text-xs text-zinc-500">

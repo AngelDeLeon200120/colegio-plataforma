@@ -6,6 +6,7 @@ import { conductService } from './conduct.service.js';
 
 const id = z.coerce.number().int().positive();
 const CATEGORIES = ['LLEGADA_TARDE', 'FALTA_RESPETO', 'INDISCIPLINA', 'CELULAR', 'TAREA_COPIADA', 'OTRO'];
+const SEVERITIES = ['LEVE', 'MODERADO', 'GRAVE'];
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const studentsQuery = z.object({ sectionId: id.optional() });
@@ -18,6 +19,7 @@ const reportsQuery = z.object({
 const createBody = z.object({
   studentId: id,
   category: z.enum(CATEGORIES),
+  severity: z.enum(SEVERITIES, { message: 'Elige si es leve, moderado o grave' }),
   description: z.string().trim().min(5, 'Escribe qué pasó (mínimo 5 caracteres)').max(2000),
   incidentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
 });

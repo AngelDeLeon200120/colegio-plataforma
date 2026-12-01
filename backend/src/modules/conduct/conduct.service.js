@@ -54,6 +54,34 @@ async function resolveFamilyStudent(user, studentId) {
   if (!(await conductRepository.isGuardian(user.id, studentId))) throw AppError.notFound('Estudiante no encontrado');
 }
 
+const canManageReport = (user, report) => user.role === 'ADMIN' || report.reportedBy.id === user.id;
+
+async function loadManageableReport(user, reportId) {
+  const report = await conductRepository.findReport(reportId);
+  if (!report) throw AppError.notFound('Reporte no encontrado');
+  if (!canManageReport(user, report)) throw AppError.forbidden('Solo quien hizo el reporte o la administración pueden cambiarlo');
+  return report;
+}
+
+async function familyAndStudentIds(repo, studentId, yearId) {
+  const [guardians, student] = await Promise.all([repo.findGuardianIds(studentId), repo.findEnrolledStudent(studentId, yearId)]);
+  return { guardians, studentUserId: student?.userId ?? null };
+}
+
+async function notifyFamilyAndStudent(connection, { guardians, studentUserId, studentId, notice, dedupeKey }) {
+  return [
+    ...(await notificationsService.createForUsers(connection, guardians, {
+      ...notice,
+      studentId,
+      actionUrl: `/my/conduct?student=${studentId}`,
+      dedupeKey,
+    })),
+    ...(studentUserId
+      ? await notificationsService.createForUsers(connection, [studentUserId], { ...notice, actionUrl: '/my/conduct', dedupeKey: `${dedupeKey}:student` })
+      : []),
+  ];
+}
+
 /** Para la familia: sin notas internas de la institución. */
 const forFamily = ({ notes, handledBy, ...followup }) => followup;
 
@@ -66,7 +94,8 @@ export const conductService = {
 
   async reports(user, filters) {
     const yearId = await activeYear();
-    return { reports: await conductRepository.listReports(user, yearId, filters), canVoid: user.role === 'ADMIN' };
+    const reports = await conductRepository.listReports(user, yearId, filters);
+    return { reports: reports.map((report) => ({ ...report, canManage: canManageReport(user, report) })), canVoid: user.role === 'ADMIN' };
   },
 
   /**
@@ -195,13 +224,112 @@ export const conductService = {
 
   /** Solo la administración: el reporte no se borra, queda anulado con motivo y deja de contar. */
   async void(user, reportId, { reason }) {
-    const report = await conductRepository.findReport(reportId);
-    if (!report) throw AppError.notFound('Reporte no encontrado');
-    if (!(await conductRepository.voidReport(reportId, { reason, voidedBy: user.id }))) {
-      throw AppError.unprocessable('ALREADY_VOID', 'El reporte ya estaba anulado');
-    }
-    announce(user);
+    const report = await loadManageableReport(user, reportId);
+    await withTransaction(async (connection, afterCommit) => {
+      const repo = conductRepository.withConnection(connection);
+      if (!(await repo.voidReport(reportId, { reason, voidedBy: user.id }))) {
+        throw AppError.unprocessable('ALREADY_VOID', 'El reporte ya estaba anulado');
+      }
+      const { guardians, studentUserId } = await familyAndStudentIds(repo, report.student.id, report.academicYearId);
+      const notifications = await notifyFamilyAndStudent(connection, {
+        guardians,
+        studentUserId,
+        studentId: report.student.id,
+        dedupeKey: `conduct-void:${reportId}`,
+        notice: {
+          type: 'CONDUCT_REPORT',
+          priority: 'NORMAL',
+          title: `Se anuló un reporte de conducta de ${report.student.firstName}`,
+          body: 'Se registró por error y ya no cuenta en su registro del ciclo.',
+          entityType: 'conduct_report',
+          entityId: reportId,
+        },
+      });
+      afterCommit(() => {
+        notificationsService.publish(notifications);
+        announce(user);
+      });
+    });
     return { id: reportId, status: 'VOID' };
+  },
+
+  async update(user, reportId, changes) {
+    const report = await loadManageableReport(user, reportId);
+    if (report.status !== 'ACTIVE') throw AppError.unprocessable('REPORT_VOID', 'El reporte está anulado: ya no se puede editar');
+    if (changes.incidentDate) {
+      const { today } = await schoolToday();
+      if (changes.incidentDate > today) throw AppError.validation([{ field: 'incidentDate', issue: 'La fecha no puede ser futura' }]);
+    }
+    const next = {
+      category: changes.category ?? report.category,
+      severity: changes.severity ?? report.severity,
+      description: changes.description ?? report.description,
+      incidentDate: changes.incidentDate ?? report.incidentDate,
+    };
+
+    await withTransaction(async (connection, afterCommit) => {
+      const repo = conductRepository.withConnection(connection);
+      if (!(await repo.lockReport(reportId))) throw AppError.notFound('Reporte no encontrado');
+      const grave = next.severity === 'GRAVE';
+      const position = await repo.positionOf(reportId, report.student.id, report.academicYearId);
+      await repo.updateReport(reportId, { ...next, stage: grave ? 'REUNION' : stageFor(position) });
+
+      const { guardians, studentUserId } = await familyAndStudentIds(repo, report.student.id, report.academicYearId);
+      const notifications = [];
+      if (grave && report.severity !== 'GRAVE') {
+        const followupId = await repo.openFollowup({ yearId: report.academicYearId, studentId: report.student.id, reportCount: position, reason: 'GRAVE' });
+        if (followupId) {
+          notifications.push(
+            ...(await notificationsService.createForUsers(connection, guardians, {
+              type: 'CONDUCT_FOLLOWUP',
+              priority: 'HIGH',
+              title: `Reunión con la familia: reporte grave de ${report.student.firstName}`,
+              body: 'La institución citará a una reunión con los tutores o la familia. Les avisaremos la fecha.',
+              entityType: 'conduct_followup',
+              entityId: followupId,
+              studentId: report.student.id,
+              actionUrl: `/my/conduct?student=${report.student.id}`,
+              dedupeKey: `conduct-followup:${followupId}`,
+            })),
+            ...(await notificationsService.createForUsers(connection, await repo.findAdminIds(), {
+              type: 'CONDUCT_FOLLOWUP',
+              priority: 'HIGH',
+              title: `Reporte grave de ${report.student.firstName} ${report.student.lastName} (${report.section.name})`,
+              body: 'Programar la reunión con los tutores o la familia (o decidir otra medida).',
+              entityType: 'conduct_followup',
+              entityId: followupId,
+              actionUrl: '/conduct?tab=followups',
+              dedupeKey: `conduct-followup-staff:${followupId}`,
+            })),
+          );
+        }
+      }
+
+      const topic = next.category === 'OTRO' ? excerpt(next.description, 80) : CATEGORY_LABELS[next.category];
+      notifications.push(
+        ...(await notifyFamilyAndStudent(connection, {
+          guardians,
+          studentUserId,
+          studentId: report.student.id,
+          dedupeKey: `conduct-edit:${reportId}:${Date.now()}`,
+          notice: {
+            type: 'CONDUCT_REPORT',
+            priority: 'NORMAL',
+            title: `Se corrigió el reporte de conducta de ${report.student.firstName}: ${topic}`,
+            body: excerpt(next.description),
+            entityType: 'conduct_report',
+            entityId: reportId,
+          },
+        })),
+      );
+
+      afterCommit(() => {
+        notificationsService.publish(notifications);
+        announce(user);
+      });
+    });
+
+    return { ...(await conductRepository.findReport(reportId)), canManage: true };
   },
 
   async followups(user, { status }) {

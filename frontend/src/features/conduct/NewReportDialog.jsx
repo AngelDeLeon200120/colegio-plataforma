@@ -4,26 +4,29 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
-import { useConductStudents, useCreateReport } from './hooks';
+import { useConductStudents, useCreateReport, useUpdateReport } from './hooks';
 import { CATEGORIES, SEVERITIES, stageFor } from './model';
 
 const todayInput = () => new Date().toLocaleDateString('en-CA');
 
 /** Nuevo reporte de conducta. La familia lo recibe como notificación. */
-export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
+export function NewReportDialog({ report, defaultStudentId, onClose, onCreated }) {
+  const editing = Boolean(report);
   const { data, isLoading } = useConductStudents({});
   const create = useCreateReport();
+  const update = useUpdateReport();
+  const mutation = editing ? update : create;
   const students = data?.students ?? [];
   const threshold = data?.threshold ?? 3;
   const sections = [...new Map(students.map((student) => [student.section.id, student.section])).values()];
 
   const initial = students.find((student) => String(student.id) === String(defaultStudentId));
   const [sectionId, setSectionId] = useState('');
-  const [studentId, setStudentId] = useState(defaultStudentId ? String(defaultStudentId) : '');
-  const [category, setCategory] = useState('');
-  const [severity, setSeverity] = useState('');
-  const [description, setDescription] = useState('');
-  const [incidentDate, setIncidentDate] = useState(todayInput());
+  const [studentId, setStudentId] = useState(String(report?.student.id ?? defaultStudentId ?? ''));
+  const [category, setCategory] = useState(report?.category ?? '');
+  const [severity, setSeverity] = useState(report?.severity ?? '');
+  const [description, setDescription] = useState(report?.description ?? '');
+  const [incidentDate, setIncidentDate] = useState(report?.incidentDate?.slice(0, 10) ?? todayInput());
   const [showProblems, setShowProblems] = useState(false);
 
   const effectiveSection = sectionId || String(initial?.section.id ?? sections[0]?.id ?? '');
@@ -33,7 +36,7 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
   const nextStage = severity === 'GRAVE' ? 'REUNION' : stageFor(nextCount);
 
   const problems = [
-    !selected && 'Elige el estudiante.',
+    !editing && !selected && 'Elige el estudiante.',
     !category && 'Elige el tipo de reporte.',
     !severity && 'Elige si es leve, moderado o grave.',
     description.trim().length < 5 && 'Escribe qué fue lo que pasó.',
@@ -42,6 +45,10 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
 
   const save = () => {
     if (problems.length) return setShowProblems(true);
+    if (editing) {
+      update.mutate({ reportId: report.id, category, severity, description: description.trim(), incidentDate }, { onSuccess: onClose });
+      return;
+    }
     create.mutate(
       { studentId: Number(studentId), category, severity, description: description.trim(), incidentDate },
       { onSuccess: (result) => (onCreated ? onCreated(result, selected) : onClose()) },
@@ -52,8 +59,12 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
     <Dialog
       open
       onClose={onClose}
-      title="Nuevo reporte de conducta"
-      description="La familia del estudiante recibirá el reporte como notificación."
+      title={editing ? 'Editar reporte de conducta' : 'Nuevo reporte de conducta'}
+      description={
+        editing
+          ? `${report.student.lastName}, ${report.student.firstName} · Al guardar se avisa a la familia y al estudiante de la corrección.`
+          : 'La familia del estudiante recibirá el reporte como notificación.'
+      }
       className="max-w-lg"
       footer={
         <>
@@ -62,19 +73,19 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
               <AlertCircle className="size-3.5 shrink-0" /> {problems[0]}
             </p>
           )}
-          <Button onClick={onClose} disabled={create.isPending}>
+          <Button onClick={onClose} disabled={mutation.isPending}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={save} loading={create.isPending}>
-            Enviar reporte
+          <Button variant="primary" onClick={save} loading={mutation.isPending}>
+            {editing ? 'Guardar cambios' : 'Enviar reporte'}
           </Button>
         </>
       }
     >
       <form onSubmit={(event) => event.preventDefault()} className="space-y-4">
-        <FormError error={create.error} />
+        <FormError error={mutation.error} />
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={cn('grid gap-3 sm:grid-cols-2', editing && 'hidden')}>
           <Field label="Sección">
             {(id) => (
               <select
@@ -109,7 +120,14 @@ export function NewReportDialog({ defaultStudentId, onClose, onCreated }) {
           </Field>
         </div>
 
-        {selected && (
+        {editing && severity === 'GRAVE' && report.severity !== 'GRAVE' && (
+          <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 ring-1 ring-red-100">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            Al pasarlo a GRAVE se abre el seguimiento para citar de inmediato a reunión con los tutores o la familia.
+          </p>
+        )}
+
+        {!editing && selected && (
           <p
             className={cn(
               'flex items-start gap-2 rounded-lg px-3 py-2 text-xs ring-1',

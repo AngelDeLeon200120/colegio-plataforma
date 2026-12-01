@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { AlertTriangle, Ban, CheckCircle2, ClipboardList, Plus, ShieldAlert, Users } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, ClipboardList, Pencil, Plus, ShieldAlert, Users } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -42,7 +42,7 @@ function VoidDialog({ report, onClose }) {
       open
       onClose={onClose}
       title="Anular reporte"
-      description={`${report.student.firstName} ${report.student.lastName} · ${CATEGORIES[report.category].label}. Deja de contar; no se borra.`}
+      description={`${report.student.firstName} ${report.student.lastName} · ${CATEGORIES[report.category].label}. Deja de contar y no se borra; se avisa a la familia y al estudiante.`}
       footer={
         <>
           <Button onClick={onClose} disabled={voidReport.isPending}>
@@ -83,7 +83,8 @@ function StudentsTab({ onReport, onOpenStudent }) {
   const all = data?.students ?? [];
   const threshold = data?.threshold ?? 3;
   const sections = [...new Map(all.map((student) => [student.section.id, student.section])).values()];
-  const students = all.filter((student) => !sectionId || String(student.section.id) === sectionId).sort((a, b) => b.reportCount - a.reportCount);
+  const currentSection = sectionId || String(sections[0]?.id ?? '');
+  const students = all.filter((student) => String(student.section.id) === currentSection).sort((a, b) => b.reportCount - a.reportCount);
 
   return (
     <div className="space-y-3">
@@ -92,7 +93,7 @@ function StudentsTab({ onReport, onOpenStudent }) {
           Todas las secciones
         </button> */}
         {sections.map((section) => (
-          <button key={section.id} type="button" className={chip(sectionId === String(section.id))} onClick={() => setSectionId(String(section.id))}>
+          <button key={section.id} type="button" className={chip(currentSection === String(section.id))} onClick={() => setSectionId(String(section.id))}>
             {section.name}
           </button>
         ))}
@@ -146,6 +147,7 @@ function ReportsTab({ studentFilter, onClearStudent }) {
   const [category, setCategory] = useState('');
   const [includeVoid, setIncludeVoid] = useState(false);
   const [voiding, setVoiding] = useState(null);
+  const [editing, setEditing] = useState(null);
   const { data, isLoading, isError, error } = useConductReports({ studentId: studentFilter?.id, category: category || undefined, includeVoid });
   const reports = data?.reports ?? [];
 
@@ -199,14 +201,23 @@ function ReportsTab({ studentFilter, onClearStudent }) {
                   {voided && <p className="text-xs text-zinc-500">Motivo de anulación: {report.voidReason}</p>}
                 </div>
                 {!voided && <PrintWrittenButton report={report} schoolName={schoolName} />}
-                {data.canVoid && !voided && (
-                  <button
-                    type="button"
-                    onClick={() => setVoiding(report)}
-                    className="inline-flex h-fit items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
-                  >
-                    <Ban className="size-3.5" /> Anular
-                  </button>
+                {report.canManage && !voided && (
+                  <div className="flex h-fit items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(report)}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-brand-700"
+                    >
+                      <Pencil className="size-3.5" /> Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVoiding(report)}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600"
+                    >
+                      <Ban className="size-3.5" /> Anular
+                    </button>
+                  </div>
                 )}
               </li>
             );
@@ -214,6 +225,7 @@ function ReportsTab({ studentFilter, onClearStudent }) {
         </ul>
       )}
       {voiding && <VoidDialog report={voiding} onClose={() => setVoiding(null)} />}
+      {editing && <NewReportDialog key={editing.id} report={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

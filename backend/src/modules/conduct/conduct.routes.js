@@ -23,6 +23,15 @@ const createBody = z.object({
   description: z.string().trim().min(5, 'Escribe qué pasó (mínimo 5 caracteres)').max(2000),
   incidentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
 });
+const updateBody = z
+  .object({
+    category: z.enum(CATEGORIES),
+    severity: z.enum(SEVERITIES),
+    description: z.string().trim().min(5, 'Escribe qué pasó (mínimo 5 caracteres)').max(2000),
+    incidentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida'),
+  })
+  .partial()
+  .refine((body) => Object.values(body).some((value) => value !== undefined), 'No hay cambios');
 const voidBody = z.object({ reason: z.string().trim().min(5, 'Indica el motivo (mínimo 5 caracteres)').max(300) });
 const followupsQuery = z.object({ status: z.enum(['PENDIENTE', 'PROGRAMADO', 'RESUELTO']).optional() });
 const followupBody = z
@@ -53,7 +62,11 @@ conductRouter.post('/conduct/reports', staff, validate({ body: createBody }), as
   res.status(201).json({ data: await conductService.create(req.user, req.valid.body) });
 });
 
-conductRouter.post('/conduct/reports/:reportId/void', admin, validate({ params: z.object({ reportId: id }), body: voidBody }), async (req, res) => {
+conductRouter.patch('/conduct/reports/:reportId', staff, validate({ params: z.object({ reportId: id }), body: updateBody }), async (req, res) => {
+  res.json({ data: await conductService.update(req.user, req.valid.params.reportId, req.valid.body) });
+});
+
+conductRouter.post('/conduct/reports/:reportId/void', staff, validate({ params: z.object({ reportId: id }), body: voidBody }), async (req, res) => {
   res.json({ data: await conductService.void(req.user, req.valid.params.reportId, req.valid.body) });
 });
 

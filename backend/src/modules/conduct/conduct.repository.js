@@ -5,7 +5,7 @@ import { sectionVisibility } from '../academic/academic.visibility.js';
 export const FOLLOWUP_THRESHOLD = 3;
 
 const REPORT_COLUMNS = `
-  r.id, r.student_id, r.section_id, r.category, r.severity, r.description, r.stage, r.incident_date, r.status, r.void_reason, r.voided_at, r.created_at,
+  r.id, r.student_id, r.section_id, r.reported_by, r.category, r.severity, r.description, r.stage, r.incident_date, r.status, r.void_reason, r.voided_at, r.created_at,
   st.first_name, st.last_name, st.student_code,
   CONCAT(gl.short_name, ' ', sec.name) AS section_name,
   au.first_name AS author_first, au.last_name AS author_last, au.role AS author_role`;
@@ -30,7 +30,7 @@ const toReport = (row) => ({
   createdAt: row.created_at,
   student: { id: row.student_id, firstName: row.first_name, lastName: row.last_name, code: row.student_code },
   section: { id: row.section_id, name: row.section_name },
-  reportedBy: { name: `${row.author_first} ${row.author_last}`, role: row.author_role },
+  reportedBy: { id: row.reported_by, name: `${row.author_first} ${row.author_last}`, role: row.author_role },
 });
 
 const toFollowup = (row) => ({
@@ -182,6 +182,29 @@ class ConductRepository extends BaseRepository {
       [this.schoolId, studentId, yearId],
     );
     return rows.length;
+  }
+
+  async lockReport(reportId) {
+    const row = await this.one('SELECT id, status FROM conduct_reports WHERE school_id = ? AND id = ? FOR UPDATE', [this.schoolId, reportId]);
+    return row ?? null;
+  }
+
+  async positionOf(reportId, studentId, yearId) {
+    const row = await this.one(
+      `SELECT COUNT(*) AS position FROM conduct_reports
+        WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND status = 'ACTIVE' AND id <= ?`,
+      [this.schoolId, studentId, yearId, reportId],
+    );
+    return Number(row.position);
+  }
+
+  async updateReport(reportId, { category, severity, description, incidentDate, stage }) {
+    await this.query(
+      `UPDATE conduct_reports
+          SET category = ?, severity = ?, description = ?, incident_date = ?, stage = ?
+        WHERE school_id = ? AND id = ? AND status = 'ACTIVE'`,
+      [category, severity, description, incidentDate, stage, this.schoolId, reportId],
+    );
   }
 
   async voidReport(reportId, { reason, voidedBy }) {

@@ -12,6 +12,7 @@ export const conductApi = {
   students: (params = {}) => api(`/conduct/students${query(params)}`),
   reports: (params = {}) => api(`/conduct/reports${query(params)}`),
   create: (body) => api('/conduct/reports', { method: 'POST', body }),
+  update: (reportId, body) => api(`/conduct/reports/${reportId}`, { method: 'PATCH', body }),
   void: (reportId, reason) => api(`/conduct/reports/${reportId}/void`, { method: 'POST', body: { reason } }),
   followups: (params = {}) => api(`/conduct/followups${query(params)}`),
   updateFollowup: (followupId, body) => api(`/conduct/followups/${followupId}`, { method: 'PATCH', body }),
@@ -44,4 +45,5 @@ function useConductMutation(mutationFn) {
 
 export const useCreateReport = () => useConductMutation(conductApi.create);
 export const useVoidReport = () => useConductMutation(({ reportId, reason }) => conductApi.void(reportId, reason));
+export const useUpdateReport = () => useConductMutation(({ reportId, ...body }) => conductApi.update(reportId, body));
 export const useUpdateFollowup = () => useConductMutation(({ followupId, ...body }) => conductApi.updateFollowup(followupId, body));

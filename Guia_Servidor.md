@@ -1,0 +1,411 @@
+# Guía del servidor — Plataforma Colegio
+
+Esta guía explica cómo está montada la plataforma en el servidor Ubuntu y cómo repetirlo desde cero, aunque nunca hayas administrado un servidor. Cada comando lleva antes una línea `# Explicación:` que dice qué hace.
+
+Los archivos de configuración y los scripts están en la carpeta [`deploy/`](deploy/) del proyecto. Esta guía explica qué hace cada uno; si cambias uno, actualiza también esta guía.
+
+---
+
+## 1. Qué hay en el servidor
+
+| Dato | Valor |
+|---|---|
+| Sistema | Ubuntu 26.04.1 LTS (kernel 7.0), servidor físico |
+| Equipo | 2 núcleos, 3 GB de RAM, disco de 98 GB |
+| Nombre | `tecnoedu` |
+| Red | Interfaz `enp4s0`, IP `192.168.0.9/24`, puerta de enlace `192.168.0.1`, MAC `00:25:ab:40:1d:78` |
+| Dirección de la plataforma | **https://192.168.0.9** |
+| Usuario para administrar | `tecnoedu` (entra por SSH con llave) |
+| Zona horaria del sistema | UTC (la plataforma calcula las horas con la zona del colegio, America/Guatemala) |
+
+### Cómo encajan las piezas
+
+```
+ Navegador ──HTTPS 443──▶ Nginx ──┬─ /            → página compilada (archivos de /srv/colegio/current/frontend/dist)
+ (computadora o teléfono)          ├─ /api/        → API Node.js en 127.0.0.1:4000
+                                    └─ /socket.io/  → tiempo real (WebSocket) en la misma API
+                                                          │
+                                                          ▼
+                                              MySQL 8.4 en 127.0.0.1:3306 (base colegio_saas)
+```
+
+- **Nginx** es la única puerta de entrada. Recibe en el 80 (solo para redirigir a HTTPS y entregar el certificado de la CA) y en el 443.
+- **La API** (Node.js 22) corre como servicio de systemd con el usuario `colegio`, que no puede iniciar sesión ni usar `sudo`.
+- **MySQL** solo escucha dentro del servidor; desde la red no se puede entrar.
+- **El firewall (UFW)** solo deja pasar SSH (22), HTTP (80) y HTTPS (443).
+
+---
+
+## 2. Carpetas y archivos importantes
+
+| Ruta | Qué es | Dueño y permisos |
+|---|---|---|
+| `/srv/colegio/releases/<commit>/` | Cada versión publicada (se guardan las 5 últimas) | root, solo lectura para los demás |
+| `/srv/colegio/current` | Enlace a la versión en uso | root |
+| `/srv/colegio/uploads/` | Archivos subidos (material, entregas, adjuntos) | `colegio`, 750 |
+| `/etc/colegio/api.env` | Configuración y secretos de la API | root:colegio, 640 |
+| `/etc/colegio/pki/` | Autoridad certificadora (CA) y certificado del servidor | root, 700 (llaves 600) |
+| `/var/www/colegio-ca/colegio-ca.crt` | Copia pública del certificado de la CA | 644 |
+| `/var/backups/colegio/` | Respaldos diarios | root, 700 |
+| `/etc/nginx/sites-available/colegio` | Sitio de Nginx (copia de `deploy/nginx/colegio.conf`) | root |
+| `/etc/systemd/system/colegio-api.service` | Servicio de la API | root |
+| `/etc/systemd/system/colegio-respaldo.{service,timer}` | Respaldo diario | root |
+| `/usr/local/sbin/colegio-respaldo` | Script de respaldo (copia de `deploy/scripts/respaldo.sh`) | root, 750 |
+
+---
+
+## 3. SSH y secretos
+
+### Acceso por llave
+Desde la computadora de administración se entra con una llave SSH propia de este servidor, sin escribir contraseña:
+
+```powershell
+# Explicación: abre una consola en el servidor usando la llave colegio_server_ed25519 (está en la carpeta .ssh de tu usuario de Windows)
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9
+```
+
+Para autorizar la llave en un servidor nuevo (se escribe la contraseña del servidor una sola vez):
+
+```powershell
+# Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario tecnoedu
+Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh tecnoedu@192.168.0.9 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+La llave privada (`colegio_server_ed25519`, sin `.pub`) **no se comparte ni se sube a Git**: quien la tenga puede entrar al servidor.
+
+### Secretos
+- La **contraseña de la base** (`DB_PASSWORD`) y la **clave de las sesiones** (`JWT_ACCESS_SECRET`) se generan al azar en el propio servidor (script `preparar-servidor.sh`) y solo están en `/etc/colegio/api.env`. No están en Git, ni en scripts, ni se muestran en pantalla.
+- MySQL `root` entra solo desde el servidor y con `sudo` (autenticación por socket), sin contraseña guardada en ningún lado.
+- La llave de la CA (`/etc/colegio/pki/ca.key`) solo la puede leer root y nunca sale del servidor.
+
+Para ver la configuración (sin compartirla):
+
+```bash
+# Explicación: muestra la configuración de la API; solo root puede leerla porque trae la contraseña de la base
+sudo cat /etc/colegio/api.env
+```
+
+Si cambias algo en ese archivo, reinicia la API (sección 7).
+
+### sudo
+- `sudo` pide la contraseña de `tecnoedu` para todo, **salvo un comando**: `/usr/local/sbin/colegio-instalar-version`, el instalador de versiones. Así `publicar.ps1` funciona sin contraseña.
+- El permiso está en `/etc/sudoers.d/90-colegio-publicar` y lo crea `preparar-servidor.sh`. Quien tenga la llave SSH puede publicar versiones, y una versión puede traer cualquier código, así que **la llave privada debe cuidarse** como una contraseña de administrador.
+- Durante la instalación inicial (1 de diciembre de 2026) existió un permiso temporal amplio (`/etc/sudoers.d/90-colegio-deploy`); ya se borró.
+
+```bash
+# Explicación: muestra qué puede hacer tecnoedu con sudo
+sudo -l
+```
+
+---
+
+## 4. HTTPS con autoridad certificadora (CA) propia
+
+En modo producción la cookie de sesión es `Secure`: el navegador solo la envía por HTTPS. Como la plataforma vive en una IP de la red local, se usa una **CA propia**:
+
+- El script de preparación crea la CA (`ca.crt`/`ca.key`, válida 10 años) y con ella firma el certificado del servidor para `IP:192.168.0.9` (válido 825 días; vence el **5 de marzo de 2029**).
+- Cada equipo que vaya a usar la plataforma debe **confiar en la CA una sola vez**. Después, el candado aparece normal y no hay advertencias.
+
+### Instalar la CA en cada equipo
+
+El certificado se descarga desde **http://192.168.0.9/ca.crt** (por HTTP, a propósito: todavía no se confía en el HTTPS).
+
+**Windows** (cada usuario de la computadora):
+
+```powershell
+# Explicación: descarga el certificado de la CA del servidor
+Invoke-WebRequest http://192.168.0.9/ca.crt -OutFile "$env:TEMP\colegio-ca.crt"
+```
+
+```powershell
+# Explicación: lo agrega a las autoridades de confianza del usuario actual; Windows pide confirmarlo en una ventana
+certutil -user -addstore Root "$env:TEMP\colegio-ca.crt"
+```
+
+Luego cierra y vuelve a abrir el navegador (Chrome y Edge usan el almacén de Windows).
+
+**Android:** abre `http://192.168.0.9/ca.crt` en el teléfono → se descarga → Ajustes → Seguridad → Más ajustes de seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA** → elige `ca.crt`. (Los nombres del menú cambian un poco según la marca.)
+
+**iPhone / iPad:** abre `http://192.168.0.9/ca.crt` en Safari → Permitir → Ajustes → Perfil descargado → Instalar. Después: Ajustes → General → Información → **Ajustes de confianza de certificados** → activa "CA Plataforma Colegio".
+
+**Mac:** descarga el archivo, ábrelo (se agrega a Llavero), haz doble clic en "CA Plataforma Colegio" → Confiar → "Confiar siempre".
+
+### Renovar el certificado del servidor (antes de marzo de 2029) o si cambia la IP
+El script de preparación lo vuelve a generar si falta o si la IP no coincide. Para renovarlo antes de que venza:
+
+```bash
+# Explicación: borra el certificado del servidor (la CA se conserva, así los equipos no tienen que reinstalar nada)
+sudo rm /etc/colegio/pki/servidor.crt /etc/colegio/pki/servidor.key
+```
+
+```bash
+# Explicación: vuelve a correr la preparación, que crea un certificado nuevo con la IP indicada y recarga Nginx
+cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9
+```
+
+---
+
+## 5. Red y firewall
+
+- La IP `192.168.0.9` la entrega el router por **DHCP**. Para que no cambie, se **reserva en el router** para la MAC `00:25:ab:40:1d:78` (se hace en la página de administración del router, sección DHCP / reserva de direcciones). Si la IP cambiara, la plataforma dejaría de abrir en esa dirección y el certificado no coincidiría.
+- La configuración de red del servidor no se tocó (`/etc/netplan/00-installer-config.yaml`, `dhcp4: true`).
+
+Firewall (UFW):
+
+| Regla | Para qué |
+|---|---|
+| Entrante bloqueado por defecto | Nada entra si no está permitido |
+| `OpenSSH` (22/tcp) | Administración por SSH |
+| `Nginx Full` (80 y 443/tcp) | La plataforma |
+| Saliente permitido | Actualizaciones de Ubuntu |
+
+```bash
+# Explicación: muestra las reglas activas del firewall
+sudo ufw status verbose
+```
+
+Los puertos **4000** (API) y **3306** (MySQL) no están abiertos: solo se usan dentro del servidor.
+
+---
+
+## 6. MySQL
+
+- Versión 8.4 (paquete `mysql-server` de Ubuntu), escucha en `127.0.0.1:3306` (`bind-address` en `/etc/mysql/mysql.conf.d/mysqld.cnf`).
+- Base `colegio_saas` en `utf8mb4`.
+- Usuario de la aplicación `colegio_app@localhost`, solo con permisos sobre `colegio_saas`.
+- La API trabaja todas las fechas en UTC (`SET time_zone = '+00:00'` en cada conexión).
+
+```bash
+# Explicación: abre la consola de MySQL como administrador (entra por el socket local, sin contraseña)
+sudo mysql colegio_saas
+```
+
+### Migraciones
+Cuando el proyecto traiga una migración nueva en `database/migrations/`, se aplica una sola vez:
+
+```bash
+# Explicación: aplica la migración 0NN a la base (cambia NN por el número); antes conviene correr un respaldo
+sudo colegio-respaldo && sudo mysql colegio_saas < ~/0NN_nombre.sql
+```
+
+(El archivo `.sql` se copia al servidor con `scp`.)
+
+---
+
+## 7. La API (systemd)
+
+Servicio `colegio-api` ([`deploy/systemd/colegio-api.service`](deploy/systemd/colegio-api.service)):
+- Corre `node src/server.js` en `/srv/colegio/current/backend` con el usuario `colegio`.
+- Lee su configuración de `/etc/colegio/api.env`.
+- Arranca después de MySQL, al encender el servidor, y se reinicia sola si se cae.
+- Está "encerrada": no puede escribir en el sistema salvo en `/srv/colegio/uploads`.
+- Las tareas programadas (recordatorios, activación de unidades) corren dentro de la API (`JOBS_ENABLED=true`).
+
+```bash
+# Explicación: muestra si la API está corriendo
+systemctl status colegio-api
+```
+
+```bash
+# Explicación: muestra el registro de la API en vivo (Ctrl+C para salir)
+journalctl -u colegio-api -f
+```
+
+```bash
+# Explicación: reinicia la API (por ejemplo, después de cambiar /etc/colegio/api.env)
+sudo systemctl restart colegio-api
+```
+
+```bash
+# Explicación: comprueba que la API responde
+curl -s http://127.0.0.1:4000/api/v1/health
+```
+
+---
+
+## 8. Nginx
+
+Sitio [`deploy/nginx/colegio.conf`](deploy/nginx/colegio.conf):
+- Puerto 80: entrega `/ca.crt` y redirige todo lo demás a HTTPS.
+- Puerto 443: TLS 1.2/1.3 con el certificado de la CA propia; sirve la página compilada; reenvía `/api/` y `/socket.io/` (con WebSocket) a `127.0.0.1:4000`.
+- Subidas de hasta 110 MB (5 archivos de 20 MB por entrega).
+- Los archivos de `/assets/` se guardan en el navegador un año (su nombre cambia en cada versión); el resto no se guarda, para que cada publicación se vea al momento.
+
+```bash
+# Explicación: revisa que la configuración de Nginx no tenga errores
+sudo nginx -t
+```
+
+```bash
+# Explicación: aplica cambios de configuración sin cortar conexiones
+sudo systemctl reload nginx
+```
+
+```bash
+# Explicación: muestra los últimos errores de Nginx
+sudo tail -n 50 /var/log/nginx/error.log
+```
+
+---
+
+## 9. Respaldos
+
+- Todos los días a las **02:30 de Guatemala** (08:30 UTC) el temporizador `colegio-respaldo.timer` ejecuta `/usr/local/sbin/colegio-respaldo`.
+- Guarda en `/var/backups/colegio/`:
+  - `colegio_saas-AAAAMMDD-HHMM.sql.gz`: la base completa, copiada sin detener la plataforma.
+  - `uploads-AAAAMMDD-HHMM.tar.gz`: los archivos subidos.
+- Se conservan **14 días**; los más viejos se borran solos.
+- Si el servidor estaba apagado a esa hora, el respaldo corre al encender.
+- Los respaldos están en el mismo disco: protegen contra errores (borrar algo por equivocación), no contra que se dañe el disco. Conviene copiarlos a otro lugar de vez en cuando (sección 9.2).
+
+```bash
+# Explicación: hace un respaldo ahora mismo
+sudo colegio-respaldo
+```
+
+```bash
+# Explicación: lista los respaldos guardados
+sudo ls -lh /var/backups/colegio
+```
+
+```bash
+# Explicación: muestra cuándo toca el próximo respaldo y cuándo fue el último
+systemctl list-timers colegio-respaldo.timer
+```
+
+### 9.1 Restaurar un respaldo
+
+```bash
+# Explicación: detiene la API para que nadie escriba mientras se restaura
+sudo systemctl stop colegio-api
+```
+
+```bash
+# Explicación: carga en la base el respaldo elegido (cambia la fecha del nombre)
+gunzip -c /var/backups/colegio/colegio_saas-AAAAMMDD-HHMM.sql.gz | sudo mysql colegio_saas
+```
+
+```bash
+# Explicación: reemplaza los archivos subidos por los del respaldo y les devuelve su dueño
+sudo rm -rf /srv/colegio/uploads && sudo tar -xzf /var/backups/colegio/uploads-AAAAMMDD-HHMM.tar.gz -C /srv/colegio && sudo chown -R colegio:colegio /srv/colegio/uploads
+```
+
+```bash
+# Explicación: vuelve a encender la API
+sudo systemctl start colegio-api
+```
+
+### 9.2 Copiar los respaldos a la computadora
+
+```powershell
+# Explicación: en el servidor, junta todos los respaldos en un solo archivo temporal que tecnoedu pueda descargar
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo tar -cf /tmp/respaldos-colegio.tar -C /var/backups colegio && sudo chown tecnoedu /tmp/respaldos-colegio.tar"
+```
+
+```powershell
+# Explicación: lo descarga al escritorio de esta computadora
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9:/tmp/respaldos-colegio.tar "$env:USERPROFILE\Desktop\"
+```
+
+```powershell
+# Explicación: borra la copia temporal del servidor
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -f /tmp/respaldos-colegio.tar"
+```
+
+El archivo `respaldos-colegio.tar` trae datos personales: guárdalo en un lugar seguro.
+
+---
+
+## 10. Instalar desde cero y publicar versiones
+
+### 10.1 Preparar un servidor nuevo (una sola vez)
+Requisitos: Ubuntu 26.04 recién instalado, con SSH y el usuario `tecnoedu`, y la llave autorizada (sección 3).
+
+```powershell
+# Explicación: copia la carpeta deploy del proyecto a la carpeta personal de tecnoedu en el servidor (queda en ~/deploy)
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.9:~/
+```
+
+```powershell
+# Explicación: corre la preparación en el servidor (paquetes, usuario colegio, carpetas, base y usuario de MySQL, secretos, CA y certificado, Nginx, servicios, respaldo y firewall); pide la contraseña de sudo
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9"
+```
+
+El script [`preparar-servidor.sh`](deploy/scripts/preparar-servidor.sh) se puede volver a correr sin dañar nada: respeta la base, las contraseñas y los certificados que ya existan.
+
+### 10.2 Publicar una versión nueva
+Publica **el último commit** (los cambios sin commit no se incluyen; el script avisa si hay). Se corre en Windows, desde la carpeta del proyecto:
+
+```powershell
+# Explicación: empaqueta backend y frontend del último commit, los sube, instala dependencias, compila la página en el servidor, cambia de versión y reinicia la API
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1
+```
+
+Qué hace en el servidor ([`instalar-version.sh`](deploy/scripts/instalar-version.sh)):
+1. Descomprime la versión en `/srv/colegio/releases/<commit>`.
+2. Instala las dependencias de la API (`npm ci --omit=dev`).
+3. Compila la página (`npm run build`) y borra lo que solo servía para compilar.
+4. Cambia el enlace `current` a la versión nueva, reinicia la API y recarga Nginx.
+5. Espera a que la API responda. Si no responde, muestra el registro.
+6. Guarda las 5 últimas versiones.
+
+Si la nueva versión trae una migración de base de datos, aplícala antes de publicar (sección 6).
+
+### 10.3 Volver a la versión anterior
+
+```bash
+# Explicación: lista las versiones guardadas, de la más nueva a la más vieja
+ls -1t /srv/colegio/releases
+```
+
+```bash
+# Explicación: apunta current a la versión elegida (cambia <commit>) y reinicia la API
+sudo ln -sfn /srv/colegio/releases/<commit> /srv/colegio/current && sudo systemctl restart colegio-api
+```
+
+### 10.4 Migrar datos desde la computadora de desarrollo
+Se usó una vez, el 1 de diciembre de 2026, para llevar la base y los archivos de la computadora al servidor. **Reemplaza** los datos del servidor (antes hace un respaldo automático). Usa varios comandos con `sudo`, así que hoy necesitaría un permiso temporal como el de la instalación:
+
+```powershell
+# Explicación: exporta la base local (MySQL en el puerto 3399) y los archivos subidos, los sube y los importa en el servidor
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\migrar-datos.ps1
+```
+
+---
+
+## 11. Pendientes de seguridad
+
+- [ ] **Cambiar la contraseña** del usuario `tecnoedu` (se compartió por chat durante la instalación):
+  ```bash
+  # Explicación: cambia la contraseña del usuario con el que estás conectado
+  passwd
+  ```
+- [x] Quitar el sudo amplio de la instalación: reemplazado por el permiso limitado a publicar versiones (sección 3).
+- [ ] **Reservar la IP** `192.168.0.9` en el router para la MAC `00:25:ab:40:1d:78`.
+- [ ] Copiar los respaldos fuera del servidor de vez en cuando (sección 9.2).
+
+---
+
+## 12. Entorno del servidor
+
+- Paquetes de Ubuntu (sin repositorios externos): `nodejs` 22.22, `npm` 9.2, `mysql-server` 8.4.13, `nginx` 1.28.3, `ufw` 0.36, `openssl` 3.5.
+- No se cambiaron parámetros del kernel ni la zona horaria (UTC).
+- Las actualizaciones de seguridad de Ubuntu las instala `unattended-upgrades`, que viene activo por defecto.
+
+```bash
+# Explicación: instala las actualizaciones pendientes de Ubuntu (después conviene revisar que la plataforma abra)
+sudo apt update && sudo apt upgrade
+```
+
+---
+
+## 13. Si algo no funciona
+
+| Síntoma | Qué revisar |
+|---|---|
+| El navegador dice "La conexión no es privada" | Falta instalar la CA en ese equipo (sección 4), o se entró con otra dirección distinta de `https://192.168.0.9` |
+| La página abre pero no deja iniciar sesión | `systemctl status colegio-api` y `journalctl -u colegio-api -n 50` |
+| "502 Bad Gateway" | La API está detenida: `sudo systemctl restart colegio-api` y revisar su registro |
+| No abre nada desde otros equipos | Que la IP siga siendo `192.168.0.9` (`ip -4 -br addr`) y `sudo ufw status` |
+| Falla la subida de archivos grandes | Límite de 110 MB en Nginx (`client_max_body_size`) y de 20 MB por archivo en la API |
+| El disco se llena | `df -h /` y `sudo du -sh /var/backups/colegio /srv/colegio/uploads` |

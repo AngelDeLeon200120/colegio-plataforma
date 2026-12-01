@@ -1,0 +1,33 @@
+# Explicación: servicio de systemd de la API. Va en /etc/systemd/system/colegio-api.service.
+# Explicación: arranca solo al encender el servidor, después de MySQL, y se reinicia si se cae.
+
+[Unit]
+Description=API Plataforma Colegio (Node.js)
+Wants=network-online.target
+After=network-online.target mysql.service
+Requires=mysql.service
+
+[Service]
+Type=simple
+User=colegio
+Group=colegio
+WorkingDirectory=/srv/colegio/current/backend
+EnvironmentFile=/etc/colegio/api.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5
+
+# Explicación: endurecimiento; el proceso solo puede escribir en la carpeta de archivos subidos.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/srv/colegio/uploads
+
+[Install]
+WantedBy=multi-user.target

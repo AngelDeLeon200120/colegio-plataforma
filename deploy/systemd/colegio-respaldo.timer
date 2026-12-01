@@ -1,0 +1,13 @@
+# Explicación: programa el respaldo todos los días a las 02:30 hora de Guatemala (08:30 UTC).
+# Explicación: si el servidor estaba apagado a esa hora, lo corre al encender (Persistent).
+
+[Unit]
+Description=Respaldo diario de la Plataforma Colegio
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

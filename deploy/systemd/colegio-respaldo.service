@@ -1,0 +1,13 @@
+# Explicación: tarea de respaldo (base de datos y archivos subidos). Va en /etc/systemd/system/colegio-respaldo.service.
+# Explicación: corre como root para entrar a MySQL por el socket local sin guardar contraseñas.
+
+[Unit]
+Description=Respaldo diario de la Plataforma Colegio
+After=mysql.service
+Requires=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/colegio-respaldo
+Nice=10
+IOSchedulingClass=idle

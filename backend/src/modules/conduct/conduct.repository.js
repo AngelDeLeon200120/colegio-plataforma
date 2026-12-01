@@ -256,6 +256,28 @@ class ConductRepository extends BaseRepository {
     return rows.map(toFollowup);
   }
 
+  async countActiveBySeverity(studentId, yearId) {
+    const row = await this.one(
+      `SELECT COUNT(*) AS total, COALESCE(SUM(severity = 'GRAVE'), 0) AS grave FROM conduct_reports
+        WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND status = 'ACTIVE'`,
+      [this.schoolId, studentId, yearId],
+    );
+    return { total: Number(row.total), grave: Number(row.grave) };
+  }
+
+  async lockStudentFollowups(studentId, yearId) {
+    const rows = await this.query(
+      `SELECT id, report_count, reason, status FROM conduct_followups
+        WHERE school_id = ? AND student_id = ? AND academic_year_id = ? ORDER BY id DESC FOR UPDATE`,
+      [this.schoolId, studentId, yearId],
+    );
+    return rows.map((row) => ({ id: row.id, reportCount: row.report_count, reason: row.reason, status: row.status }));
+  }
+
+  async deleteFollowup(followupId) {
+    await this.query(`DELETE FROM conduct_followups WHERE school_id = ? AND id = ? AND status = 'PENDIENTE'`, [this.schoolId, followupId]);
+  }
+
   async findFollowup(followupId) {
     const row = await this.one(
       `SELECT f.*, hu.first_name AS handler_first, hu.last_name AS handler_last

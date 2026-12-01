@@ -82,6 +82,73 @@ async function notifyFamilyAndStudent(connection, { guardians, studentUserId, st
   ];
 }
 
+async function reconcileFollowups(connection, repo, { report, guardians, cause }) {
+  const studentId = report.student.id;
+  const yearId = report.academicYearId;
+  const counts = await repo.countActiveBySeverity(studentId, yearId);
+  const followups = await repo.lockStudentFollowups(studentId, yearId);
+
+  const graveFollowups = followups.filter((followup) => followup.reason === 'GRAVE');
+  let graveExcess = Math.max(graveFollowups.length - counts.grave, 0);
+  const stale = [];
+  for (const followup of [...graveFollowups].sort((a, b) => (a.status === 'PENDIENTE' ? -1 : 1) - (b.status === 'PENDIENTE' ? -1 : 1))) {
+    if (graveExcess === 0) break;
+    if (followup.status === 'RESUELTO') continue;
+    stale.push(followup);
+    graveExcess -= 1;
+  }
+  for (const followup of followups) {
+    if (followup.reason === 'UMBRAL' && followup.status !== 'RESUELTO' && followup.reportCount > counts.total) stale.push(followup);
+  }
+  if (!stale.length) return [];
+
+  const name = `${report.student.firstName} ${report.student.lastName}`;
+  const admins = await repo.findAdminIds();
+  const notifications = [];
+  for (const followup of stale) {
+    if (followup.status === 'PENDIENTE') {
+      await repo.deleteFollowup(followup.id);
+      notifications.push(
+        ...(await notificationsService.createForUsers(connection, admins, {
+          type: 'CONDUCT_FOLLOWUP',
+          priority: 'NORMAL',
+          title: `Se canceló el seguimiento de ${name} (${report.section.name})`,
+          body: `El reporte que lo abrió ${cause}: ya no hace falta citar a reunión.`,
+          entityType: 'conduct_followup',
+          entityId: followup.id,
+          actionUrl: '/conduct?tab=followups',
+          dedupeKey: `conduct-followup-cancel-staff:${followup.id}`,
+        })),
+        ...(await notificationsService.createForUsers(connection, guardians, {
+          type: 'CONDUCT_FOLLOWUP',
+          priority: 'NORMAL',
+          title: `Se canceló la reunión por conducta de ${report.student.firstName}`,
+          body: `El reporte que la motivó ${cause}. Ya no es necesaria la reunión.`,
+          entityType: 'conduct_followup',
+          entityId: followup.id,
+          studentId,
+          actionUrl: `/my/conduct?student=${studentId}`,
+          dedupeKey: `conduct-followup-cancel:${followup.id}`,
+        })),
+      );
+    } else {
+      notifications.push(
+        ...(await notificationsService.createForUsers(connection, admins, {
+          type: 'CONDUCT_FOLLOWUP',
+          priority: 'HIGH',
+          title: `Revisa la reunión de ${name} (${report.section.name})`,
+          body: `El reporte que la abrió ${cause}. La reunión ya está programada: decide si se mantiene o se cancela.`,
+          entityType: 'conduct_followup',
+          entityId: followup.id,
+          actionUrl: '/conduct?tab=followups',
+          dedupeKey: `conduct-followup-review:${followup.id}:${Date.now()}`,
+        })),
+      );
+    }
+  }
+  return notifications;
+}
+
 /** Para la familia: sin notas internas de la institución. */
 const forFamily = ({ notes, handledBy, ...followup }) => followup;
 
@@ -231,6 +298,7 @@ export const conductService = {
         throw AppError.unprocessable('ALREADY_VOID', 'El reporte ya estaba anulado');
       }
       const { guardians, studentUserId } = await familyAndStudentIds(repo, report.student.id, report.academicYearId);
+      const cancelled = await reconcileFollowups(connection, repo, { report, guardians, cause: 'se anuló' });
       const notifications = await notifyFamilyAndStudent(connection, {
         guardians,
         studentUserId,
@@ -245,6 +313,7 @@ export const conductService = {
           entityId: reportId,
         },
       });
+      notifications.push(...cancelled);
       afterCommit(() => {
         notificationsService.publish(notifications);
         announce(user);
@@ -303,6 +372,10 @@ export const conductService = {
             })),
           );
         }
+      }
+
+      if (!grave && report.severity === 'GRAVE') {
+        notifications.push(...(await reconcileFollowups(connection, repo, { report, guardians, cause: 'se corrigió y ya no es grave' })));
       }
 
       const topic = next.category === 'OTRO' ? excerpt(next.description, 80) : CATEGORY_LABELS[next.category];

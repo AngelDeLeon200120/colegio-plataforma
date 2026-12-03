@@ -51,6 +51,7 @@ export async function runDueJobs(now = new Date()) {
     const clock = localClock(now, school.timezone);
     for (const job of JOBS) {
       if (clock.minutes < minutesOf(job.at)) continue;
+      if (job.premiumOnly && school.plan !== 'PREMIUM') continue;
       await runJob(job, school, { runKey: clock.date, now });
     }
   }

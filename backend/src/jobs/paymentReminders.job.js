@@ -51,6 +51,7 @@ function buildNotification(charge, currency) {
  */
 export const paymentRemindersJob = {
   name: 'paymentReminders',
+  premiumOnly: true,
   at: '08:00',
   description: 'Marca cargos vencidos y avisa a las familias de pagos próximos y atrasados',
 

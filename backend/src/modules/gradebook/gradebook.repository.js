@@ -1,4 +1,5 @@
 import { BaseRepository } from '../../core/db/BaseRepository.js';
+import { isPremiumSchool } from '../../core/plan.js';
 
 const toItem = (row) => ({
   id: row.id,
@@ -23,13 +24,14 @@ const UPDATABLE_ITEM_FIELDS = {
 
 class GradebookRepository extends BaseRepository {
   async listItems(courseId, unitId) {
+    const premium = await isPremiumSchool();
     const rows = await this.query(
       `SELECT ${ITEM_COLUMNS} FROM grade_items
         WHERE school_id = ? AND course_id = ? AND academic_unit_id = ?
         ORDER BY FIELD(kind, 'ATTENDANCE', 'REGULAR', 'PARTIAL', 'EVALUATION'), sort_order, id`,
       [this.schoolId, courseId, unitId],
     );
-    return rows.map(toItem);
+    return rows.map(toItem).filter((item) => premium || item.kind !== 'ATTENDANCE');
   }
 
   async findItem(itemId) {

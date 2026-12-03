@@ -1,4 +1,5 @@
 import { AppError } from '../../core/errors/AppError.js';
+import { isPremiumSchool } from '../../core/plan.js';
 import { BaseRepository } from '../../core/db/BaseRepository.js';
 import { unpaidUnitsOf } from '../finance/finance.holds.js';
 import { EXAMS, UNIT_POINTS, isExam, totalLimit } from '../gradebook/gradebook.exams.js';
@@ -59,6 +60,7 @@ class ReportCardRepository extends BaseRepository {
         ORDER BY FIELD(gi.kind, 'ATTENDANCE', 'REGULAR', 'PARTIAL', 'EVALUATION'), gi.sort_order, gi.id`,
       [sectionId, studentId, this.schoolId, ...unitIds],
     );
+    const premium = await isPremiumSchool();
     return rows.map((row) => ({
       id: row.id,
       courseId: row.course_id,
@@ -70,7 +72,7 @@ class ReportCardRepository extends BaseRepository {
       score: row.score ?? null,
       isExcused: Boolean(row.is_excused),
       isPublished: Boolean(row.is_published),
-    }));
+    })).filter((item) => premium || item.kind !== 'ATTENDANCE');
   }
 }
 

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from './core/middleware/authenticate.js';
+import { PREMIUM_PATHS, requirePremium } from './core/plan.js';
 import { jobsRouter } from './jobs/jobs.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { authRouter, publicAuthRouter } from './modules/auth/auth.routes.js';
@@ -30,6 +31,7 @@ apiRouter.use(publicFilesRouter);
 
 // Todo lo que sigue requiere JWT y corre dentro del contexto del colegio
 apiRouter.use(authenticate);
+apiRouter.use(PREMIUM_PATHS, requirePremium);
 apiRouter.use(authRouter);
 apiRouter.use(adminRouter);
 apiRouter.use(academicRouter);

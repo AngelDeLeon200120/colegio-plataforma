@@ -12,6 +12,7 @@ import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { ConductPage } from '@/features/conduct/ConductPage';
 import { FamilyConductPage } from '@/features/conduct/FamilyConductPage';
 import { FeedPage } from '@/features/feed/FeedPage';
+import { PremiumOnly } from '@/components/layout/PremiumOnly';
 import { AdminFinancePage } from '@/features/finance/pages/AdminFinancePage';
 import { AdminStudentFinancePage } from '@/features/finance/pages/AdminStudentFinancePage';
 import { FamilyFinancePage } from '@/features/finance/pages/FamilyFinancePage';
@@ -59,8 +60,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <HomeRedirect /> },
           { path: 'home', element: <FeedPage /> },
-          { path: 'calendar', element: <CalendarPage /> },
-          { path: 'meetings', element: <MeetingsPage /> },
+          { path: 'calendar', element: <PremiumOnly><CalendarPage /></PremiumOnly> },
+          { path: 'meetings', element: <PremiumOnly><MeetingsPage /></PremiumOnly> },
           { path: 'notifications', element: <NotificationsPage /> },
           { path: 'messages', element: <MessagesPage /> },
           { path: 'messages/:threadId', element: <MessagesPage /> },
@@ -69,8 +70,8 @@ export const router = createBrowserRouter([
             children: [
               { path: 'courses', element: <CoursesPage /> },
               { path: 'courses/:courseId', element: <CoursePage /> },
-              { path: 'conduct', element: <ConductPage /> },
-              { path: 'staff-chat', element: <StaffChatPage /> },
+              { path: 'conduct', element: <PremiumOnly><ConductPage /></PremiumOnly> },
+              { path: 'staff-chat', element: <PremiumOnly><StaffChatPage /></PremiumOnly> },
               { path: 'activities', element: <ActivitiesRedirect /> },
               { path: 'activities/:activityId/review', element: <ReviewSubmissionsPage /> },
               { path: 'gradebook', element: <GradebookIndexPage /> },
@@ -79,12 +80,12 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireAuth roles={['TEACHER']} />,
-            children: [{ path: 'attendance', element: <AttendancePage /> }],
+            children: [{ path: 'attendance', element: <PremiumOnly><AttendancePage /></PremiumOnly> }],
           },
           {
             // Resumen: solo para estudiantes (sus cursos, tareas pendientes, notas recientes y reuniones)
             element: <RequireAuth roles={['STUDENT']} />,
-            children: [{ path: 'dashboard', element: <StudentSummaryPage /> }],
+            children: [{ path: 'dashboard', element: <PremiumOnly><StudentSummaryPage /></PremiumOnly> }],
           },
           {
             element: <RequireAuth roles={['STUDENT', 'PARENT']} />,
@@ -92,13 +93,13 @@ export const router = createBrowserRouter([
               { path: 'my/activities', element: <MyActivitiesPage /> },
               { path: 'my/activities/:activityId', element: <MyActivityPage /> },
               { path: 'my/grades', element: <ReportCardPage /> },
-              { path: 'my/conduct', element: <FamilyConductPage /> },
+              { path: 'my/conduct', element: <PremiumOnly><FamilyConductPage /></PremiumOnly> },
             ],
           },
           {
             element: <RequireAuth roles={['PARENT']} />,
             children: [
-              { path: 'finance', element: <FamilyFinancePage /> },
+              { path: 'finance', element: <PremiumOnly><FamilyFinancePage /></PremiumOnly> },
             ],
           },
           {
@@ -106,8 +107,8 @@ export const router = createBrowserRouter([
             children: [
               { path: 'admin/people', element: <PeoplePage /> },
               { path: 'admin/academic', element: <AcademicStructurePage /> },
-              { path: 'admin/finance', element: <AdminFinancePage /> },
-              { path: 'admin/finance/:studentId', element: <AdminStudentFinancePage /> },
+              { path: 'admin/finance', element: <PremiumOnly><AdminFinancePage /></PremiumOnly> },
+              { path: 'admin/finance/:studentId', element: <PremiumOnly><AdminStudentFinancePage /></PremiumOnly> },
             ],
           },
           { path: '*', element: <p className="p-8 text-sm text-zinc-500">Página no encontrada.</p> },

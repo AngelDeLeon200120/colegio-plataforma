@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronRight, ClipboardList, Copy, Plus, Table2, Users, 
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useMyCourses } from '@/features/gradebook/hooks';
+import { usePremium } from '@/features/auth/plan';
 import { useMeetings, useMeetingsLive } from '@/features/meetings/hooks';
 import { MeetingDialog } from '@/features/meetings/MeetingDialog';
 import { MeetingList, meetingPhase } from '@/features/meetings/MeetingList';
@@ -36,7 +37,8 @@ const STATUS_FILTERS = [
 export function CoursePage() {
   const { courseId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get('tab') === 'meetings' ? 'meetings' : 'work';
+  const premium = usePremium();
+  const tab = premium && searchParams.get('tab') === 'meetings' ? 'meetings' : 'work';
   // Filtro de estado en la URL: se conserva al volver y se puede enlazar
   const requestedStatus = searchParams.get('status') ?? '';
   const status = STATUS_FILTERS.some((filter) => filter.value === requestedStatus) ? requestedStatus : '';
@@ -48,7 +50,7 @@ export function CoursePage() {
   const { data: courses = [], isLoading: loadingCourses } = useMyCourses();
   const course = courses.find((item) => String(item.id) === courseId);
   const activities = useTeacherActivities({ courseId });
-  const meetings = useMeetings(courseId);
+  const meetings = useMeetings(courseId, { enabled: premium });
   useMeetingsLive();
   useActivitiesLive(courseId);
 
@@ -108,7 +110,7 @@ export function CoursePage() {
         )}
 
         <div className="mt-4 flex border-b border-zinc-200" role="tablist" aria-label="Secciones del curso">
-          {TABS.map((item) => (
+          {TABS.filter((item) => premium || item.id !== 'meetings').map((item) => (
             <button
               key={item.id}
               type="button"

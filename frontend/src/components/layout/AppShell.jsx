@@ -19,7 +19,9 @@ import {
   Users,
   Video,
   Wallet,
+  Lock,
 } from 'lucide-react';
+import { isPremiumPage } from '@/features/auth/plan';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
 import { useAuthStore } from '@/features/auth/store';
 import { useMessagesLive, useUnreadMessages } from '@/features/messages/hooks';
@@ -164,8 +166,7 @@ export function AppShell() {
 
   // Si la administración sacó a este docente de la sala, la opción no aparece
   const navigation = (NAVIGATION_BY_ROLE[role] ?? []).filter((item) => item.to !== STAFF_CHAT_PATH || staffChat?.member !== false);
-  const isActive = ({ to, end, alsoActive }) =>
-    (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)) || Boolean(alsoActive?.(pathname));
+  const isActive = ({ to, end, alsoActive }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)) || Boolean(alsoActive?.(pathname));
 
   const toggleMenu = () => (window.matchMedia('(min-width: 768px)').matches ? setCollapsed((value) => !value) : setMobileOpen((value) => !value));
 
@@ -205,38 +206,54 @@ export function AppShell() {
           )}
         >
           <nav className="space-y-0.5 py-2 pr-3">
-            {navigation.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                title={collapsed ? item.label : undefined}
-                className={cn(
-                  'flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium transition-colors',
-                  premium
-                    ? cn('text-[#d9e3dc] hover:bg-white/5', isActive(item) && 'bg-[#e2b25c]/15 text-[#f3d48f] shadow-[inset_3px_0_0_#e2b25c] hover:bg-[#e2b25c]/20')
-                    : cn('text-zinc-700 hover:bg-zinc-100', isActive(item) && 'bg-brand-50 text-brand-700 hover:bg-brand-100'),
-                )}
-              >
-                <span className="relative shrink-0">
-                  <item.icon className="size-5" />
-                  {collapsed && badges[item.to] > 0 && (
-                    <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500 max-md:hidden" />
+            {navigation.map((item) => {
+              const locked = !premium && isPremiumPage(item.to);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  title={locked ? `${item.label}: disponible en el plan Premium` : collapsed ? item.label : undefined}
+                  className={cn(
+                    'flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium transition-colors',
+                    locked
+                      ? cn('text-zinc-400 hover:bg-zinc-50', isActive(item) && 'bg-zinc-100')
+                      : premium
+                        ? cn(
+                            'text-[#d9e3dc] hover:bg-white/5',
+                            isActive(item) && 'bg-[#e2b25c]/15 text-[#f3d48f] shadow-[inset_3px_0_0_#e2b25c] hover:bg-[#e2b25c]/20',
+                          )
+                        : cn('text-zinc-700 hover:bg-zinc-100', isActive(item) && 'bg-brand-50 text-brand-700 hover:bg-brand-100'),
                   )}
-                </span>
-                <span className={cn('flex-1 truncate', collapsed && 'md:hidden')}>{item.label}</span>
-                {badges[item.to] > 0 && (
-                  <span
-                    className={cn(
-                      'rounded-full px-2 text-[11px] font-medium tabular-nums',
-                      premium ? 'bg-[#e2b25c] text-[#0b2a21]' : 'bg-brand-600 text-white',
-                      collapsed && 'md:hidden',
-                    )}
-                  >
-                    {badges[item.to]}
+                >
+                  <span className="relative shrink-0">
+                    <item.icon className="size-5" />
+                    {collapsed && badges[item.to] > 0 && <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500 max-md:hidden" />}
                   </span>
-                )}
-              </NavLink>
-            ))}
+                  <span className={cn('flex-1 truncate', collapsed && 'md:hidden')}>{item.label}</span>
+                  {locked && (
+                    <span
+                      className={cn(
+                        'flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200',
+                        collapsed && 'md:hidden',
+                      )}
+                    >
+                      <Lock className="size-3" /> Premium
+                    </span>
+                  )}
+                  {!locked && badges[item.to] > 0 && (
+                    <span
+                      className={cn(
+                        'rounded-full px-2 text-[11px] font-medium tabular-nums',
+                        premium ? 'bg-[#e2b25c] text-[#0b2a21]' : 'bg-brand-600 text-white',
+                        collapsed && 'md:hidden',
+                      )}
+                    >
+                      {badges[item.to]}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
         </aside>
 

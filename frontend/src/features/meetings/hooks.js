@@ -16,8 +16,8 @@ export const meetingKeys = {
   list: (courseId) => ['meetings', 'list', courseId ? String(courseId) : 'all'],
 };
 
-export function useMeetings(courseId) {
-  return useQuery({ queryKey: meetingKeys.list(courseId), queryFn: () => meetingsApi.list({ courseId }) });
+export function useMeetings(courseId, { enabled = true } = {}) {
+  return useQuery({ queryKey: meetingKeys.list(courseId), queryFn: () => meetingsApi.list({ courseId }), enabled });
 }
 
 export function useMeetingsLive() {

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePremium } from '@/features/auth/plan';
 import { useAuthStore } from '@/features/auth/store';
 import { api, apiUpload } from '@/lib/apiClient';
 import { getSocket } from '@/lib/socket';
@@ -35,7 +36,8 @@ const isStaff = (role) => role === 'TEACHER' || role === 'ADMIN';
 /** Contador del menú y si la persona está en la sala. Solo para el personal. */
 export function useStaffChatUnread() {
   const role = useAuthStore((state) => state.user?.role);
-  return useQuery({ queryKey: staffChatKeys.unread, queryFn: staffChatApi.unread, enabled: isStaff(role) });
+  const premium = usePremium();
+  return useQuery({ queryKey: staffChatKeys.unread, queryFn: staffChatApi.unread, enabled: isStaff(role) && premium });
 }
 
 /**
@@ -44,11 +46,12 @@ export function useStaffChatUnread() {
  */
 export function useStaffChatLive() {
   const role = useAuthStore((state) => state.user?.role);
+  const premium = usePremium();
   const myId = useAuthStore((state) => state.user?.id);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!isStaff(role)) return undefined;
+    if (!isStaff(role) || !premium) return undefined;
     const socket = getSocket();
     const onNew = ({ data }) => {
       queryClient.setQueryData(staffChatKeys.messages, (current) => {

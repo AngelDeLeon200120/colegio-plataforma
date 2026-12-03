@@ -52,6 +52,7 @@ Roles abreviados en las tablas: **A** Admin · **T** Profesor · **S** Alumno ·
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
+| — | Plan Estándar | — | Las rutas de asistencia, conducta (`/conduct`, `/me/conduct`), chat del personal, reuniones, calendario, finanzas (`/finance`, `/me/finance`) y `payment-status` responden `403 PLAN_PREMIUM_REQUIRED` para colegios Estándar. En Estándar no corren los recordatorios de pago, no se ocultan notas por pagos pendientes y la columna Asistencia no se crea ni se muestra (cuadro y boleta) |
 | GET | `/auth/school/:slug` | público | Estilo del inicio de sesión de ese colegio (dentro de la plataforma, la sesión trae `user.school.plan`): `{ plan: 'PREMIUM', name }` si es Premium; para Estándar, inactivo o inexistente responde `{ plan: 'STANDARD' }` sin nombre (no revela qué colegios existen). Máx. 30 consultas por minuto |
 | POST | `/auth/login` | público | `{ schoolSlug, email, password }` → `{ accessToken, user }` + cookie refresh |
 | POST | `/auth/refresh` | cookie | Rota el refresh; reutilizar uno revocado invalida toda la familia |

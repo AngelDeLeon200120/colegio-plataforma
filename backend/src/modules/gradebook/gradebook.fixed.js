@@ -1,3 +1,4 @@
+import { isPremiumSchool } from '../../core/plan.js';
 import { FIXED_COLUMNS } from './gradebook.exams.js';
 
 /**
@@ -7,7 +8,8 @@ import { FIXED_COLUMNS } from './gradebook.exams.js';
 export async function ensureSheetItems(repo, { courseId, unit, createdBy }) {
   const items = await repo.listItems(courseId, unit.id);
   if (!unit.examColumns || unit.status === 'CLOSED') return items;
-  const missing = FIXED_COLUMNS.filter((column) => !items.some((item) => item.kind === column.kind));
+  const premium = await isPremiumSchool();
+  const missing = FIXED_COLUMNS.filter((column) => (premium || column.kind !== 'ATTENDANCE') && !items.some((item) => item.kind === column.kind));
   if (!missing.length) return items;
 
   await repo.ensureFixedItems({ courseId, unitId: unit.id, columns: missing, createdBy });

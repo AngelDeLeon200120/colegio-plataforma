@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '@/lib/socket';
+import { usePremium } from '@/features/auth/plan';
 import { useAuthStore } from '@/features/auth/store';
 import { gradebookApi } from './api';
 import { cellKey, sheetOrder } from './gridModel';
@@ -34,6 +35,7 @@ export function useGradebookSheet(courseId, unitId) {
 export function usePaymentStatus(courseId, unitId) {
   const queryClient = useQueryClient();
   const queryKey = ['gradebook-payments', String(courseId), String(unitId)];
+  const premium = usePremium();
 
   useEffect(() => {
     const socket = getSocket();
@@ -45,7 +47,7 @@ export function usePaymentStatus(courseId, unitId) {
   return useQuery({
     queryKey,
     queryFn: () => gradebookApi.paymentStatus(courseId, unitId),
-    enabled: Boolean(courseId && unitId),
+    enabled: Boolean(courseId && unitId) && premium,
     staleTime: 60_000,
   });
 }

@@ -1,4 +1,5 @@
 import { BaseRepository } from '../../core/db/BaseRepository.js';
+import { isPremiumSchool } from '../../core/plan.js';
 import { localClock } from '../../core/utils/dates.js';
 import { academicRepository } from '../academic/academic.repository.js';
 
@@ -52,5 +53,6 @@ export async function schoolTodayDate() {
 
 /** Set de unidades con pago pendiente del estudiante. */
 export async function unpaidUnitsOf(studentId, unitIds) {
+  if (!(await isPremiumSchool())) return new Set();
   return new Set(await financeHoldsRepository.findUnpaidUnitIds(studentId, unitIds, await schoolTodayDate()));
 }

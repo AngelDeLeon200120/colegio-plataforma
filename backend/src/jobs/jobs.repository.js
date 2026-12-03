@@ -3,8 +3,8 @@ import { BaseRepository } from '../core/db/BaseRepository.js';
 
 /** Colegios a los que se les ejecutan tareas. Fuera de contexto de tenant a propósito. */
 export async function listSchoolsForJobs() {
-  const [rows] = await pool.execute(`SELECT id, timezone FROM schools WHERE status IN ('ACTIVE', 'TRIAL')`);
-  return rows.map((row) => ({ id: row.id, timezone: row.timezone }));
+  const [rows] = await pool.execute(`SELECT id, timezone, plan FROM schools WHERE status IN ('ACTIVE', 'TRIAL')`);
+  return rows.map((row) => ({ id: row.id, timezone: row.timezone, plan: row.plan }));
 }
 
 class JobRunsRepository extends BaseRepository {

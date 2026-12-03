@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors/AppError.js';
 import { BaseRepository } from '../../core/db/BaseRepository.js';
 import { servingTypeFor } from '../../core/security/fileSignature.js';
+import { visibility } from '../messages/messages.repository.js';
 import { localStorageProvider } from '../../storage/local.provider.js';
 
 // Cuando se agregue S3, el proveedor se elige en config/storage.js
@@ -41,6 +42,7 @@ class FilesRepository extends BaseRepository {
    * de la entrega o su familia; y para material de una actividad, la sección inscrita.
    */
   async findAccessible(user, fileId) {
+    const threadsVisible = visibility(user);
     const guardianOf = (studentColumn) =>
       `EXISTS (SELECT 1 FROM guardian_students gs WHERE gs.school_id = f.school_id AND gs.student_id = ${studentColumn} AND gs.guardian_id = ?)`;
 
@@ -84,9 +86,15 @@ class FilesRepository extends BaseRepository {
            OR EXISTS (
                 SELECT 1 FROM posts p
                  WHERE p.school_id = f.school_id AND p.image_file_id = f.id AND p.deleted_at IS NULL)
+           -- Adjunto de un mensaje: lo ve quien puede ver la conversación
+           OR EXISTS (
+                SELECT 1 FROM message_attachments ma
+                  JOIN messages m        ON m.id = ma.message_id
+                  JOIN message_threads t ON t.school_id = m.school_id AND t.id = m.thread_id
+                 WHERE ma.school_id = f.school_id AND ma.file_id = f.id AND ${threadsVisible.sql})
         )`,
       // El último user.id es el de la familia en el comprobante de pago
-      [this.schoolId, fileId, user.role, user.id, user.id, user.id, user.id, user.id, user.id, user.id, user.id, user.role, user.id],
+      [this.schoolId, fileId, user.role, user.id, user.id, user.id, user.id, user.id, user.id, user.id, user.id, user.role, user.id, ...threadsVisible.params],
     );
     return toFile(row);
   }

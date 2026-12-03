@@ -231,17 +231,20 @@ así recupera lo que llegó sin conexión.
 Hilos con asunto entre familias, estudiantes y el personal. Asuntos: `TAREAS` y `AUSENCIA`, con motivo
 `LLEGA_TARDE`, `SIN_UNIFORME`, `VACACIONES`, `FALLECIMIENTO` o `ENFERMEDAD`.
 
-- **Sobre un estudiante** (`scope: STUDENT`): lo ven el estudiante, sus familias, los docentes de su sección y la administración; todos responden.
+- **Sobre un estudiante** (`scope: STUDENT`): lo ven el estudiante, sus familias y el personal según `audience`; todos responden.
+  - Escrito por la familia o el estudiante: eligen a quién (`to`). `TEACHER` + `teacherId` (un docente que da clase en la sección del estudiante) → lo ven ese docente y la administración (`audience: TEACHER`); `ADMIN` → solo la administración (`audience: ADMIN`).
+  - Escrito por el personal: lo ven los docentes de la sección y la administración (`audience: SECTION_STAFF`, como los hilos anteriores a la migración 014).
+- **Adjuntos**: cada mensaje (nuevo o respuesta) admite hasta 5 archivos de 20 MB (PDF, imágenes, Word, Excel, PowerPoint, ZIP), enviados como `multipart/form-data` en el campo `files`. Puede ir solo con archivos, sin texto. Los descarga quien ve la conversación.
 - **Aviso a la sección** (`scope: SECTION`): solo lo envía el personal (docente de la sección o administración); lo leen estudiantes y familias, y solo el personal responde.
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
 | GET | `/messages/threads?topic=&reason=` | todos | Bandeja (máx. 200, más recientes primero) → `{ threads, unreadCount }`. Cada hilo trae `unread` y el último mensaje |
 | GET | `/messages/unread-count` | todos | `{ count }` de hilos con mensajes ajenos sin leer (contador del menú) |
-| GET | `/messages/recipients` | todos | A quién puede escribir: personal → `{ canMessageSection: true, sections, students }`; familia y estudiante → sus estudiantes |
-| POST | `/messages/threads` | todos | `{ scope, studentId \| sectionId, topic, reason?, subject, body }`. `reason` es obligatorio con `AUSENCIA`. Estudiante ajeno o sin inscripción activa → `404`; familia o estudiante con `SECTION` → `403` |
+| GET | `/messages/recipients` | todos | A quién puede escribir: personal → `{ canMessageSection: true, sections, students }`; familia y estudiante → sus estudiantes, cada uno con `teachers: [{ id, firstName, lastName, subjects }]` |
+| POST | `/messages/threads` | todos | `multipart`: `{ scope, studentId \| sectionId, to?, teacherId?, topic, reason?, subject, body?, files[]? }`. `reason` es obligatorio con `AUSENCIA`; familia y estudiante deben indicar `to` (`422`); docente que no da clase al estudiante → `404`. Estudiante ajeno o sin inscripción activa → `404`; familia o estudiante con `SECTION` → `403`. Los hilos traen `audience` y `recipient` |
 | GET | `/messages/threads/:id` | quien lo ve | `{ thread (con canReply), messages }`. Lo marca leído y emite `message:read` |
-| POST | `/messages/threads/:id/messages` | quien lo ve | `{ body }`. En un aviso a la sección, solo el personal (`403` para los demás) |
+| POST | `/messages/threads/:id/messages` | quien lo ve | `multipart`: `{ body?, files[]? }` (al menos uno). Cada mensaje trae `attachments`. En un aviso a la sección, solo el personal (`403` para los demás) |
 
 Cada mensaje crea una notificación `MESSAGE` para quienes ven el hilo (menos el autor) y emite `message:new`.
 

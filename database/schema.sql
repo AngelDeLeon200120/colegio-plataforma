@@ -284,7 +284,7 @@ CREATE TABLE files (
   mime_type      VARCHAR(120)    NOT NULL,
   size_bytes     INT UNSIGNED    NOT NULL,
   sha256         CHAR(64)        NULL,
-  purpose        ENUM('ACTIVITY_RESOURCE','SUBMISSION','GRADE_IMPORT','AVATAR','PAYMENT_RECEIPT','POST_IMAGE','STAFF_CHAT') NOT NULL,
+  purpose        ENUM('ACTIVITY_RESOURCE','SUBMISSION','GRADE_IMPORT','AVATAR','PAYMENT_RECEIPT','POST_IMAGE','STAFF_CHAT','MESSAGE') NOT NULL,
   created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at     DATETIME        NULL,
   PRIMARY KEY (id),
@@ -582,6 +582,8 @@ CREATE TABLE message_threads (
   scope            ENUM('STUDENT','SECTION') NOT NULL,
   student_id       BIGINT UNSIGNED NULL COMMENT 'Solo scope STUDENT',
   section_id       BIGINT UNSIGNED NOT NULL,
+  audience         ENUM('SECTION_STAFF','TEACHER','ADMIN') NOT NULL DEFAULT 'SECTION_STAFF' COMMENT 'Quién del personal lo ve: los docentes de la sección, un docente elegido o solo la administración',
+  recipient_id     BIGINT UNSIGNED NULL COMMENT 'Docente elegido (audience TEACHER)',
   topic            ENUM('TAREAS','AUSENCIA') NOT NULL,
   reason           ENUM('LLEGA_TARDE','SIN_UNIFORME','VACACIONES','FALLECIMIENTO','ENFERMEDAD') NULL COMMENT 'Solo topic AUSENCIA',
   subject          VARCHAR(200)    NOT NULL,
@@ -600,6 +602,9 @@ CREATE TABLE message_threads (
     REFERENCES sections (school_id, id),
   CONSTRAINT fk_message_threads_author FOREIGN KEY (school_id, created_by)
     REFERENCES users (school_id, id),
+  CONSTRAINT fk_message_threads_recipient FOREIGN KEY (school_id, recipient_id)
+    REFERENCES users (school_id, id),
+  CONSTRAINT ck_message_threads_recipient CHECK ((audience = 'TEACHER') = (recipient_id IS NOT NULL)),
   CONSTRAINT ck_message_threads_scope CHECK ((scope = 'STUDENT') = (student_id IS NOT NULL)),
   CONSTRAINT ck_message_threads_reason CHECK ((topic = 'AUSENCIA') = (reason IS NOT NULL))
 ) ENGINE=InnoDB;
@@ -617,6 +622,18 @@ CREATE TABLE messages (
     REFERENCES message_threads (school_id, id) ON DELETE CASCADE,
   CONSTRAINT fk_messages_author FOREIGN KEY (school_id, author_id)
     REFERENCES users (school_id, id)
+) ENGINE=InnoDB;
+
+-- Archivos adjuntos de un mensaje (migración 014)
+CREATE TABLE message_attachments (
+  school_id   BIGINT UNSIGNED  NOT NULL,
+  message_id  BIGINT UNSIGNED  NOT NULL,
+  file_id     BIGINT UNSIGNED  NOT NULL,
+  sort_order  TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (message_id, file_id),
+  KEY ix_message_attachments_file (school_id, file_id),
+  CONSTRAINT fk_message_attachments_message FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE,
+  CONSTRAINT fk_message_attachments_file FOREIGN KEY (school_id, file_id) REFERENCES files (school_id, id)
 ) ENGINE=InnoDB;
 
 -- Hasta qué mensaje leyó cada usuario: un hilo está sin leer si tiene mensajes ajenos posteriores

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, ArrowLeft, Inbox, Megaphone, PenSquare, Send } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Inbox, Megaphone, Paperclip, PenSquare, Send } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/features/auth/store';
 import { cn } from '@/lib/cn';
 import { formatDateTime, formatRelative } from '@/lib/format';
+import { MessageAttachments, PendingFiles } from '@/features/staffchat/Attachments';
+import { ACCEPT, checkMessageFiles } from './attachments';
 import { useReply, useThread, useThreads } from './hooks';
 import { FILTERS, ROLE_LABELS, lookOf, topicLabel } from './model';
 import { NewMessageDialog } from './NewMessageDialog';
@@ -26,8 +28,13 @@ function TopicIcon({ thread, size = 'md' }) {
 }
 
 /** "Ana López · 3ro B" o "Toda la sección 3ro B". */
-const audienceOf = (thread) =>
-  thread.scope === 'SECTION' ? `Toda la sección ${thread.section.name}` : `${thread.student.firstName} ${thread.student.lastName} · ${thread.section.name}`;
+const audienceOf = (thread) => {
+  if (thread.scope === 'SECTION') return `Toda la sección ${thread.section.name}`;
+  const about = `${thread.student.firstName} ${thread.student.lastName} · ${thread.section.name}`;
+  if (thread.audience === 'ADMIN') return `${about} · Para: Administración`;
+  if (thread.audience === 'TEACHER' && thread.recipient) return `${about} · Para: ${thread.recipient.firstName} ${thread.recipient.lastName}`;
+  return about;
+};
 
 function ThreadRow({ thread, selected }) {
   return (
@@ -65,6 +72,9 @@ function ThreadView({ threadId, onBack }) {
   const { data, isLoading, isError, error } = useThread(threadId);
   const reply = useReply(threadId);
   const [text, setText] = useState('');
+  const [files, setFiles] = useState([]);
+  const [fileProblem, setFileProblem] = useState(null);
+  const fileInput = useRef(null);
   const endRef = useRef(null);
 
   // Con llaves: en navegadores recientes scrollIntoView devuelve una promesa, y React la tomaría por la limpieza
@@ -93,8 +103,17 @@ function ThreadView({ threadId, onBack }) {
   const { thread, messages } = data;
   const send = () => {
     const body = text.trim();
-    if (!body) return;
-    reply.mutate(body, { onSuccess: () => setText('') });
+    if (!body && !files.length) return;
+    reply.mutate(
+      { body, files },
+      {
+        onSuccess: () => {
+          setText('');
+          setFiles([]);
+          setFileProblem(null);
+        },
+      },
+    );
   };
 
   return (
@@ -124,14 +143,21 @@ function ThreadView({ threadId, onBack }) {
                   <span className="font-medium text-zinc-700">{mine ? 'Tú' : `${message.author.firstName} ${message.author.lastName}`}</span>
                   {!mine && ` · ${ROLE_LABELS[message.author.role]}`} · {formatDateTime(message.createdAt)}
                 </p>
-                <p
-                  className={cn(
-                    'mt-1 inline-block rounded-2xl px-3.5 py-2 text-left text-sm whitespace-pre-wrap break-words',
-                    mine ? 'rounded-tr-sm bg-brand-600 text-white' : 'rounded-tl-sm bg-zinc-100 text-zinc-900',
-                  )}
-                >
-                  {message.body}
-                </p>
+                {message.body && (
+                  <p
+                    className={cn(
+                      'mt-1 inline-block rounded-2xl px-3.5 py-2 text-left text-sm whitespace-pre-wrap break-words',
+                      mine ? 'rounded-tr-sm bg-brand-600 text-white' : 'rounded-tl-sm bg-zinc-100 text-zinc-900',
+                    )}
+                  >
+                    {message.body}
+                  </p>
+                )}
+                {message.attachments?.length > 0 && (
+                  <div className={cn('mt-1.5', mine && 'flex justify-end')}>
+                    <MessageAttachments attachments={message.attachments} mine={mine} />
+                  </div>
+                )}
               </div>
             </li>
           );
@@ -139,6 +165,8 @@ function ThreadView({ threadId, onBack }) {
         <li ref={endRef} aria-hidden />
       </ol>
 
+      {thread.canReply && <PendingFiles files={files} disabled={reply.isPending} onRemove={(index) => setFiles(files.filter((_, item) => item !== index))} />}
+      {fileProblem && <p className="px-6 pt-2 text-xs text-red-600">{fileProblem}</p>}
       {thread.canReply ? (
         <form
           className="flex items-end gap-2 border-t border-zinc-200 px-4 py-3 sm:px-6"
@@ -147,6 +175,29 @@ function ThreadView({ threadId, onBack }) {
             send();
           }}
         >
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            className="hidden"
+            onChange={(event) => {
+              const { accepted, problem } = checkMessageFiles(files, [...event.target.files]);
+              setFiles([...files, ...accepted]);
+              setFileProblem(problem);
+              event.target.value = '';
+            }}
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => fileInput.current?.click()}
+            disabled={reply.isPending || files.length >= 5}
+            aria-label="Adjuntar archivo"
+            title="Adjuntar archivo (hasta 5 de 20 MB)"
+          >
+            <Paperclip className="size-4" />
+          </Button>
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -159,7 +210,7 @@ function ThreadView({ threadId, onBack }) {
             aria-label="Respuesta"
             className="block min-h-10 flex-1 resize-none rounded-2xl border border-zinc-300 px-4 py-2 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
           />
-          <Button type="submit" variant="primary" loading={reply.isPending} disabled={!text.trim()}>
+          <Button type="submit" variant="primary" loading={reply.isPending} disabled={!text.trim() && !files.length}>
             <Send className="size-4" /> Enviar
           </Button>
         </form>

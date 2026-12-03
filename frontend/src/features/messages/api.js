@@ -1,4 +1,13 @@
-import { api } from '@/lib/apiClient';
+import { api, apiUpload } from '@/lib/apiClient';
+
+function toForm(fields, files = []) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== null && value !== '') form.append(key, String(value));
+  }
+  files.forEach((file) => form.append('files', file));
+  return form;
+}
 
 export const messagesApi = {
   list: ({ topic, reason } = {}) => {
@@ -11,6 +20,6 @@ export const messagesApi = {
   get: (threadId) => api(`/messages/threads/${threadId}`),
   unreadCount: () => api('/messages/unread-count'),
   recipients: () => api('/messages/recipients'),
-  create: (body) => api('/messages/threads', { method: 'POST', body }),
-  reply: (threadId, body) => api(`/messages/threads/${threadId}/messages`, { method: 'POST', body: { body } }),
+  create: ({ files = [], ...fields }) => apiUpload('/messages/threads', toForm(fields, files)),
+  reply: (threadId, { body, files = [] }) => apiUpload(`/messages/threads/${threadId}/messages`, toForm({ body }, files)),
 };

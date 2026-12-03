@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlertCircle, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
+import { PendingFiles } from '@/features/staffchat/Attachments';
+import { ACCEPT, checkMessageFiles } from './attachments';
 import { useCreateThread, useRecipients } from './hooks';
 import { REASONS, TASKS_LOOK } from './model';
 
@@ -29,6 +31,10 @@ export function NewMessageDialog({ onClose, onCreated }) {
   const [reason, setReason] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [to, setTo] = useState('');
+  const [files, setFiles] = useState([]);
+  const [fileProblem, setFileProblem] = useState(null);
+  const fileInput = useRef(null);
   const [showProblems, setShowProblems] = useState(false);
 
   const staff = Boolean(options?.canMessageSection);
@@ -38,14 +44,17 @@ export function NewMessageDialog({ onClose, onCreated }) {
   const effectiveSectionId = sectionId || String(sections[0]?.id ?? '');
   const visibleStudents = staff ? students.filter((student) => String(student.sectionId) === effectiveSectionId) : students;
   const effectiveStudentId = studentId || (visibleStudents.length === 1 ? String(visibleStudents[0].id) : '');
+  const teachers = students.find((student) => String(student.id) === effectiveStudentId)?.teachers ?? [];
+  const recipientName = to === 'ADMIN' ? 'la administración' : teachers.find((teacher) => `T${teacher.id}` === to)?.firstName;
 
   const look = topic === 'AUSENCIA' && reason ? REASONS[reason] : TASKS_LOOK;
   const problems = [
     scope === 'STUDENT' && !effectiveStudentId && 'Elige el estudiante.',
     scope === 'SECTION' && !effectiveSectionId && 'Elige la sección.',
+    !staff && !to && 'Elige a quién le escribes.',
     topic === 'AUSENCIA' && !reason && 'Elige el motivo de la ausencia.',
     subject.trim().length < 3 && 'El asunto debe tener al menos 3 caracteres.',
-    !body.trim() && 'Escribe el mensaje.',
+    !body.trim() && !files.length && 'Escribe el mensaje.',
   ].filter(Boolean);
 
   const send = () => {
@@ -58,6 +67,8 @@ export function NewMessageDialog({ onClose, onCreated }) {
         body: body.trim(),
         ...(topic === 'AUSENCIA' && { reason }),
         ...(scope === 'STUDENT' ? { studentId: Number(effectiveStudentId) } : { sectionId: Number(effectiveSectionId) }),
+        ...(!staff && (to === 'ADMIN' ? { to: 'ADMIN' } : { to: 'TEACHER', teacherId: Number(to.slice(1)) })),
+        files,
       },
       { onSuccess: (data) => onCreated(data.thread.id) },
     );
@@ -71,7 +82,13 @@ export function NewMessageDialog({ onClose, onCreated }) {
       description={
         scope === 'SECTION'
           ? 'Lo recibirán todos los estudiantes y familias de la sección. Solo el personal puede responder.'
-          : 'Lo verán el estudiante, su familia, los docentes de su sección y la administración.'
+          : staff
+            ? 'Lo verán el estudiante, su familia, los docentes de su sección y la administración.'
+            : to === 'ADMIN'
+              ? 'Lo verán la administración, el estudiante y su familia.'
+              : recipientName
+                ? `Lo verán ${recipientName}, la administración, el estudiante y su familia.`
+                : 'Elige si le escribes a un maestro o a la administración.'
       }
       className="max-w-lg"
       footer={
@@ -132,7 +149,10 @@ export function NewMessageDialog({ onClose, onCreated }) {
                 <select
                   id={id}
                   value={effectiveStudentId}
-                  onChange={(event) => setStudentId(event.target.value)}
+                  onChange={(event) => {
+                    setStudentId(event.target.value);
+                    setTo('');
+                  }}
                   disabled={recipients.isLoading || (!staff && students.length === 1)}
                   className={inputClass}
                 >
@@ -147,6 +167,22 @@ export function NewMessageDialog({ onClose, onCreated }) {
             </Field>
           )}
         </div>
+
+        {!staff && scope === 'STUDENT' && (
+          <Field label="Para">
+            {(id) => (
+              <select id={id} value={to} onChange={(event) => setTo(event.target.value)} disabled={!effectiveStudentId} className={inputClass}>
+                <option value="">{effectiveStudentId ? 'Elige a quién le escribes' : 'Primero elige el estudiante'}</option>
+                {teachers.map((teacher) => (
+                  <option key={teacher.id} value={`T${teacher.id}`}>
+                    {teacher.firstName} {teacher.lastName} · {teacher.subjects}
+                  </option>
+                ))}
+                <option value="ADMIN">Administración</option>
+              </select>
+            )}
+          </Field>
+        )}
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-zinc-700">Asunto</p>
@@ -186,6 +222,32 @@ export function NewMessageDialog({ onClose, onCreated }) {
             />
           )}
         </Field>
+
+        <div>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            className="hidden"
+            onChange={(event) => {
+              const { accepted, problem } = checkMessageFiles(files, [...event.target.files]);
+              setFiles([...files, ...accepted]);
+              setFileProblem(problem);
+              event.target.value = '';
+            }}
+          />
+          <Button size="sm" onClick={() => fileInput.current?.click()} disabled={create.isPending || files.length >= 5}>
+            <Paperclip className="size-3.5" /> Adjuntar archivo
+          </Button>
+          <span className="ml-2 text-xs text-zinc-500">Hasta 5 archivos de 20 MB (PDF, imágenes, Word, Excel, PowerPoint o ZIP)</span>
+          {fileProblem && <p className="mt-1.5 text-xs text-red-600">{fileProblem}</p>}
+          {files.length > 0 && (
+            <div className="-mx-4 mt-2 sm:-mx-6">
+              <PendingFiles files={files} disabled={create.isPending} onRemove={(index) => setFiles(files.filter((_, item) => item !== index))} />
+            </div>
+          )}
+        </div>
       </form>
     </Dialog>
   );

@@ -84,7 +84,7 @@ export function useCreateThread() {
 export function useReply(threadId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body) => messagesApi.reply(threadId, body),
+    mutationFn: (input) => messagesApi.reply(threadId, input),
     onSuccess: (message) => {
       queryClient.setQueryData(messageKeys.thread(threadId), (data) => data && { ...data, messages: [...data.messages, message] });
       queryClient.invalidateQueries({ queryKey: ['messages', 'list'] });

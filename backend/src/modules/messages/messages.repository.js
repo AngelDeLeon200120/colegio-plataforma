@@ -12,12 +12,15 @@ const teacherSections = (alias) =>
  *  - Docente: los de las secciones donde da algún curso.
  *  - Familia y estudiante: los de su(s) estudiante(s) y los avisos a la sección donde están inscritos.
  */
-function visibility(user) {
+export function visibility(user) {
   switch (user.role) {
     case 'ADMIN':
       return { sql: 'TRUE', params: [] };
     case 'TEACHER':
-      return { sql: `t.section_id IN (${teacherSections('t')})`, params: [user.id] };
+      return {
+        sql: `(t.section_id IN (${teacherSections('t')}) AND (t.audience = 'SECTION_STAFF' OR (t.audience = 'TEACHER' AND t.recipient_id = ?)))`,
+        params: [user.id, user.id],
+      };
     case 'PARENT':
       return {
         sql: `((t.scope = 'STUDENT' AND t.student_id IN (
@@ -51,7 +54,7 @@ const UNREAD = `EXISTS (
                            WHERE r.school_id = t.school_id AND r.thread_id = t.id AND r.user_id = ?), 0))`;
 
 const THREAD_COLUMNS = `
-  t.id, t.scope, t.student_id, t.section_id, t.topic, t.reason, t.subject, t.created_by, t.last_message_at, t.created_at,
+  t.id, t.scope, t.student_id, t.section_id, t.audience, t.recipient_id, ru.first_name AS recipient_first_name, ru.last_name AS recipient_last_name, t.topic, t.reason, t.subject, t.created_by, t.last_message_at, t.created_at,
   ${SECTION_LABEL} AS section_label,
   st.first_name AS student_first_name, st.last_name AS student_last_name,
   au.first_name AS author_first_name, au.last_name AS author_last_name, au.role AS author_role,
@@ -62,6 +65,7 @@ const THREAD_JOINS = `
   JOIN sections sec     ON sec.school_id = t.school_id AND sec.id = t.section_id
   JOIN grade_levels gl  ON gl.school_id = sec.school_id AND gl.id = sec.grade_level_id
   JOIN users au         ON au.school_id = t.school_id AND au.id = t.created_by
+  LEFT JOIN users ru     ON ru.school_id = t.school_id AND ru.id = t.recipient_id
   LEFT JOIN students st ON st.school_id = t.school_id AND st.id = t.student_id
   LEFT JOIN messages lm ON lm.school_id = t.school_id AND lm.id = t.last_message_id
   LEFT JOIN users lu    ON lu.school_id = lm.school_id AND lu.id = lm.author_id`;
@@ -73,9 +77,13 @@ const toThread = (row) => ({
   reason: row.reason,
   subject: row.subject,
   section: { id: row.section_id, name: row.section_label },
+  audience: row.audience,
+  recipient: row.recipient_id ? { id: row.recipient_id, firstName: row.recipient_first_name, lastName: row.recipient_last_name } : null,
   student: row.student_id ? { id: row.student_id, firstName: row.student_first_name, lastName: row.student_last_name } : null,
   createdBy: { id: row.created_by, firstName: row.author_first_name, lastName: row.author_last_name, role: row.author_role },
-  lastMessage: row.last_body ? { preview: row.last_body.slice(0, 160), authorId: row.last_author_id, authorFirstName: row.last_author_first_name } : null,
+  lastMessage: row.last_author_id
+    ? { preview: row.last_body ? row.last_body.slice(0, 160) : 'Envió un archivo', authorId: row.last_author_id, authorFirstName: row.last_author_first_name }
+    : null,
   lastMessageAt: row.last_message_at,
   createdAt: row.created_at,
   ...(row.unread !== undefined && { unread: Boolean(row.unread) }),
@@ -145,11 +153,11 @@ class MessagesRepository extends BaseRepository {
     }));
   }
 
-  async createThread({ scope, studentId, sectionId, topic, reason, subject, createdBy }) {
+  async createThread({ scope, studentId, sectionId, audience, recipientId, topic, reason, subject, createdBy }) {
     const result = await this.query(
-      `INSERT INTO message_threads (school_id, scope, student_id, section_id, topic, reason, subject, created_by, last_message_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())`,
-      [this.schoolId, scope, studentId ?? null, sectionId, topic, reason, subject, createdBy],
+      `INSERT INTO message_threads (school_id, scope, student_id, section_id, audience, recipient_id, topic, reason, subject, created_by, last_message_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP())`,
+      [this.schoolId, scope, studentId ?? null, sectionId, audience, recipientId ?? null, topic, reason, subject, createdBy],
     );
     return result.insertId;
   }
@@ -165,6 +173,34 @@ class MessagesRepository extends BaseRepository {
       threadId,
     ]);
     return result.insertId;
+  }
+
+  async listAttachments(messageIds) {
+    if (!messageIds.length) return {};
+    const rows = await this.query(
+      `SELECT ma.message_id, f.id, f.original_name, f.mime_type, f.size_bytes
+         FROM message_attachments ma
+         JOIN files f ON f.school_id = ma.school_id AND f.id = ma.file_id AND f.deleted_at IS NULL
+        WHERE ma.school_id = ? AND ma.message_id IN (${placeholders(messageIds)})
+        ORDER BY ma.message_id, ma.sort_order`,
+      [this.schoolId, ...messageIds],
+    );
+    const byMessage = {};
+    for (const row of rows) {
+      (byMessage[row.message_id] ??= []).push({ id: row.id, name: row.original_name, mimeType: row.mime_type, size: row.size_bytes });
+    }
+    return byMessage;
+  }
+
+  async insertAttachments(messageId, fileIds) {
+    for (const [index, fileId] of fileIds.entries()) {
+      await this.query('INSERT INTO message_attachments (school_id, message_id, file_id, sort_order) VALUES (?, ?, ?, ?)', [
+        this.schoolId,
+        messageId,
+        fileId,
+        index,
+      ]);
+    }
   }
 
   async markRead(threadId, userId) {
@@ -244,6 +280,27 @@ class MessagesRepository extends BaseRepository {
       [this.schoolId, studentId, ...access.params],
     );
     return row && { id: row.id, firstName: row.first_name, lastName: row.last_name, sectionId: row.section_id };
+  }
+
+  /** Docentes activos que dan algún curso en esas secciones, con sus materias. */
+  async listSectionTeachers(sectionIds) {
+    if (!sectionIds.length) return [];
+    const rows = await this.query(
+      `SELECT c.section_id, u.id, u.first_name, u.last_name, GROUP_CONCAT(sub.name ORDER BY sub.name SEPARATOR ', ') AS subjects
+         FROM courses c
+         JOIN users u    ON u.school_id = c.school_id AND u.id = c.teacher_id AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
+         JOIN subjects sub ON sub.school_id = c.school_id AND sub.id = c.subject_id
+        WHERE c.school_id = ? AND c.is_active = 1 AND c.section_id IN (${placeholders(sectionIds)})
+        GROUP BY c.section_id, u.id, u.first_name, u.last_name
+        ORDER BY u.first_name, u.last_name`,
+      [this.schoolId, ...sectionIds],
+    );
+    return rows.map((row) => ({ sectionId: row.section_id, id: row.id, firstName: row.first_name, lastName: row.last_name, subjects: row.subjects }));
+  }
+
+  async findAdminIds() {
+    const rows = await this.query(`SELECT id FROM users WHERE school_id = ? AND role = 'ADMIN' AND status = 'ACTIVE' AND deleted_at IS NULL`, [this.schoolId]);
+    return rows.map((row) => row.id);
   }
 
   /** Hijos e hijas (familia) o el propio expediente (estudiante), con su sección actual. */

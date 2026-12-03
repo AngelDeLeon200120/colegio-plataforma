@@ -48,6 +48,74 @@
   }
 }
 
+/* Plan Premium: la misma app con la paleta verde, crema y dorado. AppShell pone data-plan="premium" en <html>. */
+:root[data-plan='premium'] {
+  --color-brand-50: #ecf4ef;
+  --color-brand-100: #d5e8dd;
+  --color-brand-200: #acd2bd;
+  --color-brand-300: #7fb79a;
+  --color-brand-500: #2e7d5d;
+  --color-brand-600: #145a45;
+  --color-brand-700: #0f4a39;
+  --color-brand-800: #0a3a2c;
+
+  --color-zinc-50: #faf7f1;
+  --color-zinc-100: #f3eee4;
+  --color-zinc-200: #e6dfd1;
+  --color-zinc-300: #d8cebb;
+  --color-zinc-400: #b9ad96;
+  --color-zinc-500: #8b806d;
+  --color-zinc-600: #6c6353;
+  --color-zinc-700: #4b4538;
+  --color-zinc-800: #37322a;
+  --color-zinc-900: #15261f;
+}
+
+:root[data-plan='premium'] body {
+  background-color: #fbf8f2;
+}
+
+:root[data-plan='premium'] h1 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+@keyframes premium-uncover {
+  from {
+    clip-path: polygon(-30% 0, 100% 0, 100% 100%, -15% 100%);
+  }
+  to {
+    clip-path: polygon(100% 0, 130% 0, 130% 100%, 115% 100%);
+  }
+}
+
+@keyframes premium-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.premium-uncover {
+  animation: premium-uncover 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
+}
+
+.premium-rise {
+  animation: premium-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium-uncover,
+  .premium-rise {
+    animation: none;
+  }
+}
+
 /* Al imprimir (recibo, boleta) solo se ve el contenido de .print-area, sin la app alrededor.
    Absoluto, no fijo: así un contenido largo continúa en las páginas siguientes. */
 @media print {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import {
   Award,
@@ -20,6 +20,7 @@ import {
   Video,
   Wallet,
 } from 'lucide-react';
+import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
 import { useAuthStore } from '@/features/auth/store';
 import { useMessagesLive, useUnreadMessages } from '@/features/messages/hooks';
 import { useStaffChatLive, useStaffChatUnread } from '@/features/staffchat/hooks';
@@ -91,19 +92,51 @@ const NAVIGATION_BY_ROLE = {
   ],
 };
 
-function SchoolBadge({ name }) {
+function SchoolBadge({ name, premium }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+      <span
+        className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-white', premium ? 'text-[#0b2a21]' : 'bg-brand-600')}
+        style={premium ? { background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' } : undefined}
+      >
         <GraduationCap className="size-[18px]" />
       </span>
-      <p className="truncate text-[22px] leading-none text-zinc-700">{name}</p>
+      <p className="truncate text-[22px] leading-none text-zinc-700" style={premium ? { fontFamily: "Georgia, 'Times New Roman', serif" } : undefined}>
+        {name}
+      </p>
+    </div>
+  );
+}
+
+function PremiumReveal({ name }) {
+  const [show, setShow] = useState(() => hasPremiumReveal());
+  useEffect(() => {
+    if (!show) return undefined;
+    takePremiumReveal();
+    const timer = setTimeout(() => setShow(false), 1600);
+    return () => clearTimeout(timer);
+  }, [show]);
+  if (!show) return null;
+  const finish = () => setShow(false);
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
+      <div className="premium-uncover absolute inset-0" style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)', animationDelay: '125ms' }} />
+      <div
+        className="premium-uncover absolute inset-0 flex items-center justify-center"
+        style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)' }}
+        onAnimationEnd={finish}
+      >
+        <p className="text-center text-4xl text-[#f6f1e7] md:text-5xl" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+          {name}
+        </p>
+      </div>
     </div>
   );
 }
 
 export function AppShell() {
   const schoolName = useAuthStore((state) => state.user?.school.name);
+  const premium = useAuthStore((state) => state.user?.school.plan) === 'PREMIUM';
   const role = useAuthStore((state) => state.user?.role);
   const unreadCount = useNotificationStore((state) => state.unreadCount);
   const { pathname } = useLocation();
@@ -120,6 +153,15 @@ export function AppShell() {
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (premium) root.dataset.plan = 'premium';
+    else delete root.dataset.plan;
+    return () => {
+      delete root.dataset.plan;
+    };
+  }, [premium]);
+
   // Si la administración sacó a este docente de la sala, la opción no aparece
   const navigation = (NAVIGATION_BY_ROLE[role] ?? []).filter((item) => item.to !== STAFF_CHAT_PATH || staffChat?.member !== false);
   const isActive = ({ to, end, alsoActive }) =>
@@ -129,7 +171,12 @@ export function AppShell() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-zinc-300 bg-white px-2 sm:px-4">
+      <header
+        className={cn(
+          'flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:px-4',
+          premium ? 'premium-rise border-[#e2b25c]/70 bg-[#faf6ee]' : 'border-zinc-300 bg-white',
+        )}
+      >
         <button
           type="button"
           onClick={toggleMenu}
@@ -138,7 +185,7 @@ export function AppShell() {
         >
           <Menu className="size-5" />
         </button>
-        <SchoolBadge name={schoolName} />
+        <SchoolBadge name={schoolName} premium={premium} />
         <div className="ml-auto flex items-center gap-1">
           <NotificationBell align="right" />
           <UserMenu compact />
@@ -150,7 +197,8 @@ export function AppShell() {
 
         <aside
           className={cn(
-            'z-40 shrink-0 overflow-y-auto border-r border-zinc-300 bg-white transition-[width,transform] duration-200',
+            'z-40 shrink-0 overflow-y-auto border-r transition-[width,transform] duration-200',
+            premium ? 'border-[#e2b25c]/40 bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]' : 'border-zinc-300 bg-white',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
             collapsed ? 'md:w-[72px]' : 'md:w-72',
@@ -163,8 +211,10 @@ export function AppShell() {
                 to={item.to}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  'flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100',
-                  isActive(item) && 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+                  'flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium transition-colors',
+                  premium
+                    ? cn('text-[#d9e3dc] hover:bg-white/5', isActive(item) && 'bg-[#e2b25c]/15 text-[#f3d48f] shadow-[inset_3px_0_0_#e2b25c] hover:bg-[#e2b25c]/20')
+                    : cn('text-zinc-700 hover:bg-zinc-100', isActive(item) && 'bg-brand-50 text-brand-700 hover:bg-brand-100'),
                 )}
               >
                 <span className="relative shrink-0">
@@ -175,7 +225,13 @@ export function AppShell() {
                 </span>
                 <span className={cn('flex-1 truncate', collapsed && 'md:hidden')}>{item.label}</span>
                 {badges[item.to] > 0 && (
-                  <span className={cn('rounded-full bg-brand-600 px-2 text-[11px] font-medium text-white tabular-nums', collapsed && 'md:hidden')}>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 text-[11px] font-medium tabular-nums',
+                      premium ? 'bg-[#e2b25c] text-[#0b2a21]' : 'bg-brand-600 text-white',
+                      collapsed && 'md:hidden',
+                    )}
+                  >
                     {badges[item.to]}
                   </span>
                 )}
@@ -184,12 +240,13 @@ export function AppShell() {
           </nav>
         </aside>
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col', premium && 'premium-rise')}>
           <Outlet />
         </main>
       </div>
 
       <NotificationToasts />
+      {premium && <PremiumReveal name={schoolName} />}
     </div>
   );
 }

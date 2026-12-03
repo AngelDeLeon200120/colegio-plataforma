@@ -29,7 +29,7 @@ async function toSessionUser(user) {
     firstName: user.firstName,
     lastName: user.lastName,
     role: user.role,
-    school: { id: user.school.id, name: user.school.name, slug: user.school.slug, timezone: user.school.timezone },
+    school: { id: user.school.id, name: user.school.name, slug: user.school.slug, timezone: user.school.timezone, plan: user.school.plan },
   };
   if (user.role === 'PARENT') sessionUser.children = await authRepository.findChildren(user.schoolId, user.id);
   return sessionUser;

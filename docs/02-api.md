@@ -52,7 +52,7 @@ Roles abreviados en las tablas: **A** Admin · **T** Profesor · **S** Alumno ·
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
-| GET | `/auth/school/:slug` | público | Estilo del inicio de sesión de ese colegio: `{ plan: 'PREMIUM', name }` si es Premium; para Estándar, inactivo o inexistente responde `{ plan: 'STANDARD' }` sin nombre (no revela qué colegios existen). Máx. 30 consultas por minuto |
+| GET | `/auth/school/:slug` | público | Estilo del inicio de sesión de ese colegio (dentro de la plataforma, la sesión trae `user.school.plan`): `{ plan: 'PREMIUM', name }` si es Premium; para Estándar, inactivo o inexistente responde `{ plan: 'STANDARD' }` sin nombre (no revela qué colegios existen). Máx. 30 consultas por minuto |
 | POST | `/auth/login` | público | `{ schoolSlug, email, password }` → `{ accessToken, user }` + cookie refresh |
 | POST | `/auth/refresh` | cookie | Rota el refresh; reutilizar uno revocado invalida toda la familia |
 | POST | `/auth/logout` | todos | Revoca el refresh actual |

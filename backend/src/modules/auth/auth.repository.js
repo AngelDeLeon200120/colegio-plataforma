@@ -6,7 +6,7 @@ import { BaseRepository } from '../../core/db/BaseRepository.js';
 
 const USER_COLUMNS = `
   u.id, u.school_id, u.email, u.first_name, u.last_name, u.role, u.status, u.token_version,
-  s.name AS school_name, s.slug AS school_slug, s.timezone AS school_timezone, s.status AS school_status`;
+  s.name AS school_name, s.slug AS school_slug, s.timezone AS school_timezone, s.status AS school_status, s.plan AS school_plan`;
 
 const toUser = (row) =>
   row && {
@@ -19,7 +19,7 @@ const toUser = (row) =>
     status: row.status,
     tokenVersion: row.token_version,
     passwordHash: row.password_hash,
-    school: { id: row.school_id, name: row.school_name, slug: row.school_slug, timezone: row.school_timezone, status: row.school_status },
+    school: { id: row.school_id, name: row.school_name, slug: row.school_slug, timezone: row.school_timezone, status: row.school_status, plan: row.school_plan },
   };
 
 class AuthRepository extends BaseRepository {

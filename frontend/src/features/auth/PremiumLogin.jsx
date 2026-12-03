@@ -4,18 +4,22 @@ import { cn } from '@/lib/cn';
 const SERIF = { fontFamily: "Georgia, 'Times New Roman', serif" };
 
 const STYLES = `
-@keyframes plp-blade { from { transform: translateX(105%); } to { transform: translateX(0); } }
+@keyframes plp-blade { 0% { transform: translateX(-100%); } 100% { transform: translateX(0); } }
+@keyframes plp-cover { from { clip-path: polygon(50% 0, 100% 0, 100% 100%, 63% 100%); } to { clip-path: polygon(-30% 0, 100% 0, 100% 100%, -15% 100%); } }
+@keyframes plp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes plp-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes plp-card { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
 .plp-card { animation: plp-card .7s cubic-bezier(.22,1,.36,1) both; }
-.plp-blade { animation: plp-blade 1s cubic-bezier(.22,1,.36,1) .15s both; }
+.plp-blade { animation: plp-blade 1.25s cubic-bezier(.65,0,.25,1) .1s both; }
+.plp-cover { animation: plp-cover .75s cubic-bezier(.65,0,.35,1) both; }
+.plp-cover-text { animation: plp-fade .4s ease .3s both; }
 .plp-rise { animation: plp-rise .7s cubic-bezier(.22,1,.36,1) both; }
 @media (min-width: 768px) {
   .plp-blade-shape { clip-path: polygon(50% 0, 100% 0, 100% 100%, 63% 100%); }
   .plp-blade-edge { clip-path: polygon(49.3% 0, 50.5% 0, 63.5% 100%, 62.3% 100%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .plp-card, .plp-blade, .plp-rise { animation: none; }
+  .plp-card, .plp-blade, .plp-rise, .plp-cover, .plp-cover-text { animation: none; }
 }
 `;
 
@@ -38,7 +42,7 @@ function UnderlineField({ id, label, icon, error, children }) {
 
 const fieldClass = 'h-12 w-full min-w-0 flex-1 bg-transparent text-[15px] text-[#14261f] placeholder:text-[#8a7f6d] focus:outline-none';
 
-export function PremiumLogin({ schoolName, form }) {
+export function PremiumLogin({ schoolName, form, leaving }) {
   const { hostSchool, ids, schoolSlug, setSchoolSlug, email, setEmail, password, setPassword, showPassword, setShowPassword } = form;
   const { submitting, onSubmit, fieldError, generalError } = form;
 
@@ -55,7 +59,7 @@ export function PremiumLogin({ schoolName, form }) {
           aria-hidden
         />
 
-        <section className="plp-blade relative order-first overflow-hidden md:absolute md:inset-0 md:order-none">
+        <section className="plp-blade pointer-events-none relative z-10 order-first overflow-hidden md:absolute md:inset-0 md:order-none">
           <div
             className="plp-blade-edge absolute inset-0 hidden md:block"
             style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' }}
@@ -66,14 +70,14 @@ export function PremiumLogin({ schoolName, form }) {
             style={{ background: 'radial-gradient(120% 120% at 85% 15%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)' }}
           >
             <div className="md:w-[40%] md:pr-10 lg:pr-14">
-              <p className="plp-rise text-[11px] font-semibold tracking-[0.35em] text-[#e2b25c] uppercase" style={delay(650)}>
+              <p className="plp-rise text-[11px] font-semibold tracking-[0.35em] text-[#e2b25c] uppercase" style={delay(1050)}>
                 {schoolName}
               </p>
-              <h2 className="plp-rise mt-5 text-5xl leading-[1.05] text-[#f6f1e7] md:text-6xl" style={{ ...SERIF, ...delay(750) }}>
+              <h2 className="plp-rise mt-5 text-5xl leading-[1.05] text-[#f6f1e7] md:text-6xl" style={{ ...SERIF, ...delay(1150) }}>
                 Bienvenido
                 <span className="block text-[#e2b25c] italic">de nuevo.</span>
               </h2>
-              <p className="plp-rise mt-6 max-w-sm text-[15px] leading-relaxed text-[#d9e3dc]/80" style={delay(850)}>
+              <p className="plp-rise mt-6 max-w-sm text-[15px] leading-relaxed text-[#d9e3dc]/80" style={delay(1250)}>
                 Tus cursos, tareas y mensajes te esperan justo donde los dejaste.
               </p>
             </div>
@@ -81,7 +85,7 @@ export function PremiumLogin({ schoolName, form }) {
         </section>
 
         <div className="relative bg-[#faf6ee] px-8 py-10 md:bg-transparent md:px-10 md:py-16 lg:px-14">
-          <div className="plp-rise" style={delay(150)}>
+          <div className="plp-rise" style={delay(650)}>
             <h1 className="text-3xl font-semibold tracking-tight text-[#14261f]">Iniciar sesión</h1>
             <span className="mt-3 block h-[3px] w-14 rounded-full bg-[#b07a2a]" aria-hidden />
           </div>
@@ -99,7 +103,7 @@ export function PremiumLogin({ schoolName, form }) {
                 id={ids.school}
                 label="Código del colegio"
                 error={fieldError('schoolSlug')}
-                icon={{ delay: 250, node: <Building2 className="size-5 shrink-0 text-[#6f6656]" aria-hidden /> }}
+                icon={{ delay: 730, node: <Building2 className="size-5 shrink-0 text-[#6f6656]" aria-hidden /> }}
               >
                 <input
                   id={ids.school}
@@ -121,7 +125,7 @@ export function PremiumLogin({ schoolName, form }) {
               id={ids.email}
               label="Correo electrónico"
               error={fieldError('email')}
-              icon={{ delay: 330, node: <Mail className="size-5 shrink-0 text-[#6f6656]" aria-hidden /> }}
+              icon={{ delay: 810, node: <Mail className="size-5 shrink-0 text-[#6f6656]" aria-hidden /> }}
             >
               <input
                 id={ids.email}
@@ -142,7 +146,7 @@ export function PremiumLogin({ schoolName, form }) {
               label="Contraseña"
               error={fieldError('password')}
               icon={{
-                delay: 410,
+                delay: 890,
                 node: (
                   <button
                     type="button"
@@ -169,7 +173,7 @@ export function PremiumLogin({ schoolName, form }) {
               />
             </UnderlineField>
 
-            <div className="plp-rise pt-2" style={delay(490)}>
+            <div className="plp-rise pt-2" style={delay(970)}>
               <button
                 type="submit"
                 disabled={submitting}
@@ -182,12 +186,28 @@ export function PremiumLogin({ schoolName, form }) {
             </div>
           </form>
 
-          <p className="plp-rise mt-8 max-w-sm text-sm text-[#5c5547]" style={delay(570)}>
+          <p className="plp-rise mt-8 max-w-sm text-sm text-[#5c5547]" style={delay(1050)}>
             <span className="font-semibold text-[#9a6a22] underline decoration-[#b07a2a] decoration-2 underline-offset-4">¿Olvidaste tu contraseña?</span> Pide
             a la administración de tu colegio que la restablezca.
           </p>
         </div>
       </div>
+      {leaving && (
+        <div className="fixed inset-0 z-50" aria-hidden>
+          <div className="plp-cover absolute inset-0" style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' }} />
+          <div
+            className="plp-cover absolute inset-0 flex items-center justify-center"
+            style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)', animationDelay: '22ms' }}
+          >
+            <p className="plp-cover-text text-center text-4xl text-[#f6f1e7] md:text-5xl" style={SERIF}>
+              {schoolName}
+              <span className="mt-3 block text-sm font-semibold tracking-[0.35em] text-[#e2b25c] uppercase" style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}>
+                Bienvenido
+              </span>
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

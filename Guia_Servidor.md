@@ -181,7 +181,7 @@ sudo mysql colegio_saas
 ```
 
 ### Plan de cada colegio (Estándar o Premium)
-El plan está en la columna `schools.plan` (migración 015). Todos empiezan en Estándar. Premium solo cambia el estilo de la página de inicio de sesión: aparece al escribir el código de ese colegio. La administración del colegio no puede cambiarlo; lo cambia el dueño de la plataforma:
+El plan está en la columna `schools.plan` (migración 015). Todos empiezan en Estándar. Premium cambia la presentación, no lo que se puede hacer: la página de inicio de sesión (verde, crema y dorado, con animación al cargar y al entrar; aparece al escribir el código de ese colegio) y los colores dentro de la plataforma (menú verde oscuro, detalles dorados, fondo crema y títulos con letra serif). Las personas ya conectadas ven el cambio la próxima vez que inicien sesión o recarguen la página. La administración del colegio no puede cambiarlo; lo cambia el dueño de la plataforma:
 
 ```bash
 # Explicación: pasa el colegio con código "demo" a Premium (cambia demo por el código del colegio)

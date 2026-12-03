@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { authApi } from './api';
 import { PremiumLogin } from './PremiumLogin';
+import { markPremiumReveal } from './premiumReveal';
 import { FullScreenLoader, useSessionBootstrap } from './RequireAuth';
 import { useAuthStore } from './store';
 import { useSchoolLook } from './useSchoolLook';
@@ -65,6 +66,7 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [leaving, setLeaving] = useState(false);
   const ids = { school: useId(), email: useId(), password: useId() };
   const look = useSchoolLook(schoolSlug);
   const premium = look?.plan === 'PREMIUM';
@@ -106,6 +108,11 @@ export function LoginPage() {
     try {
       const session = await authApi.login({ schoolSlug, email, password });
       if (!hostSchool) rememberSchool(schoolSlug.trim().toLowerCase());
+      if (premium && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        markPremiumReveal();
+        setLeaving(true);
+        await new Promise((resolve) => setTimeout(resolve, 750));
+      }
       setSession(session);
       navigate(redirectTo, { replace: true });
     } catch (err) {
@@ -120,7 +127,7 @@ export function LoginPage() {
 
   if (premium) {
     const form = { hostSchool, ids, schoolSlug, setSchoolSlug, email, setEmail, password, setPassword, showPassword, setShowPassword, submitting, onSubmit, fieldError, generalError };
-    return <PremiumLogin schoolName={look.name} form={form} />;
+    return <PremiumLogin schoolName={look.name} form={form} leaving={leaving} />;
   }
 
   return (

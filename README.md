@@ -54,6 +54,7 @@ mysql -u root -p colegio_saas < database/migrations/011_asistencia_notas.sql
 mysql -u root -p colegio_saas < database/migrations/012_comentarios_publicaciones.sql
 mysql -u root -p colegio_saas < database/migrations/013_gravedad_conducta.sql
 mysql -u root -p colegio_saas < database/migrations/014_mensajes_destinatario_adjuntos.sql
+mysql -u root -p colegio_saas < database/migrations/015_plan_colegio.sql
 ```
 
 Para desarrollo crea un usuario propio en lugar de usar `root`:

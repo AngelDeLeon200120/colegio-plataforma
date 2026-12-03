@@ -12,6 +12,14 @@ export const apiLimiter = rateLimit({
   handler: tooMany,
 });
 
+export const schoolLookLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: tooMany,
+});
+
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 10,

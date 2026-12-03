@@ -180,6 +180,24 @@ Los puertos **4000** (API) y **3306** (MySQL) no están abiertos: solo se usan d
 sudo mysql colegio_saas
 ```
 
+### Plan de cada colegio (Estándar o Premium)
+El plan está en la columna `schools.plan` (migración 015). Todos empiezan en Estándar. Premium solo cambia el estilo de la página de inicio de sesión: aparece al escribir el código de ese colegio. La administración del colegio no puede cambiarlo; lo cambia el dueño de la plataforma:
+
+```bash
+# Explicación: pasa el colegio con código "demo" a Premium (cambia demo por el código del colegio)
+sudo mysql colegio_saas -e "UPDATE schools SET plan = 'PREMIUM' WHERE slug = 'demo'"
+```
+
+```bash
+# Explicación: lo regresa a Estándar
+sudo mysql colegio_saas -e "UPDATE schools SET plan = 'STANDARD' WHERE slug = 'demo'"
+```
+
+```bash
+# Explicación: muestra el plan de cada colegio
+sudo mysql colegio_saas -e "SELECT slug, name, plan FROM schools"
+```
+
 ### Migraciones
 Cuando el proyecto traiga una migración nueva en `database/migrations/`, se aplica una sola vez:
 

@@ -67,6 +67,11 @@ function assertCanSignIn(user) {
 }
 
 export const authService = {
+  async schoolLook(slug) {
+    const school = await authRepository.findSchoolPlan(slug);
+    return school?.plan === 'PREMIUM' ? { plan: 'PREMIUM', name: school.name } : { plan: 'STANDARD' };
+  },
+
   async login({ schoolSlug, email, password }, meta) {
     const user = await authRepository.findLoginCandidate(schoolSlug, email);
     // Siempre se verifica un hash, exista o no el usuario: mismo tiempo de respuesta

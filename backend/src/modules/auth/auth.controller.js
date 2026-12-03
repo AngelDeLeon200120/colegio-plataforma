@@ -19,6 +19,10 @@ function sendSession(res, { refreshToken, session }) {
 }
 
 export const authController = {
+  async school(req, res) {
+    res.json({ data: await authService.schoolLook(req.valid.params.slug) });
+  },
+
   async login(req, res) {
     sendSession(res, await authService.login(req.valid.body, requestMeta(req)));
   },

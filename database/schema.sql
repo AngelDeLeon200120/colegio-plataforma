@@ -31,6 +31,7 @@ CREATE TABLE schools (
   timezone      VARCHAR(40)     NOT NULL DEFAULT 'America/Guatemala',
   currency      CHAR(3)         NOT NULL DEFAULT 'GTQ',
   status        ENUM('TRIAL','ACTIVE','SUSPENDED') NOT NULL DEFAULT 'TRIAL',
+  plan          ENUM('STANDARD','PREMIUM') NOT NULL DEFAULT 'STANDARD' COMMENT 'Plan contratado: cambia el estilo del inicio de sesión',
   settings      JSON            NULL COMMENT 'Intervalo de recordatorios, nota mínima, etc.',
   created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

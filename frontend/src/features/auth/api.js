@@ -9,6 +9,11 @@ export const authApi = {
     return api('/auth/login', { method: 'POST', body: credentials, retry: false });
   },
 
+  async schoolLook(slug) {
+    if (useMocks) return { plan: 'STANDARD' };
+    return api(`/auth/school/${encodeURIComponent(slug)}`, { retry: false });
+  },
+
   async logout() {
     if (useMocks) return (await mocks()).logout();
     return api('/auth/logout', { method: 'POST', retry: false });

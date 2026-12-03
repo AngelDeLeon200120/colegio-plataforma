@@ -23,6 +23,11 @@ const toUser = (row) =>
   };
 
 class AuthRepository extends BaseRepository {
+  async findSchoolPlan(schoolSlug) {
+    const [rows] = await this.db.execute(`SELECT name, plan FROM schools WHERE slug = ? AND status IN ('ACTIVE', 'TRIAL')`, [schoolSlug]);
+    return rows[0] ? { name: rows[0].name, plan: rows[0].plan } : null;
+  }
+
   async findLoginCandidate(schoolSlug, email) {
     const row = await this.one(
       `SELECT ${USER_COLUMNS}, u.password_hash

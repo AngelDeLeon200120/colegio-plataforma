@@ -1,11 +1,13 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AlertCircle, Eye, EyeOff, GraduationCap } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { authApi } from './api';
+import { PremiumLogin } from './PremiumLogin';
 import { FullScreenLoader, useSessionBootstrap } from './RequireAuth';
 import { useAuthStore } from './store';
+import { useSchoolLook } from './useSchoolLook';
 
 const LAST_SCHOOL_KEY = 'last-school-slug';
 
@@ -64,6 +66,31 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const ids = { school: useId(), email: useId(), password: useId() };
+  const look = useSchoolLook(schoolSlug);
+  const premium = look?.plan === 'PREMIUM';
+  const lastFocusedId = useRef(null);
+  const focusAtSwitch = useRef(null);
+  const previousPremium = useRef(premium);
+  if (previousPremium.current !== premium) {
+    focusAtSwitch.current = lastFocusedId.current;
+    previousPremium.current = premium;
+  }
+
+  useEffect(() => {
+    const remember = (event) => {
+      lastFocusedId.current = event.target.id || null;
+    };
+    document.addEventListener('focusin', remember);
+    return () => document.removeEventListener('focusin', remember);
+  }, []);
+
+  useLayoutEffect(() => {
+    const target = focusAtSwitch.current && document.getElementById(focusAtSwitch.current);
+    focusAtSwitch.current = null;
+    if (!target) return;
+    target.focus();
+    if (target.type === 'text') target.setSelectionRange(target.value.length, target.value.length);
+  }, [premium]);
 
   const redirectTo = location.state?.from?.pathname ?? '/';
 
@@ -90,6 +117,11 @@ export function LoginPage() {
   };
 
   const generalError = error && !error.details?.length ? error.message : null;
+
+  if (premium) {
+    const form = { hostSchool, ids, schoolSlug, setSchoolSlug, email, setEmail, password, setPassword, showPassword, setShowPassword, submitting, onSubmit, fieldError, generalError };
+    return <PremiumLogin schoolName={look.name} form={form} />;
+  }
 
   return (
     <div className="flex min-h-full items-center justify-center px-4 py-12">

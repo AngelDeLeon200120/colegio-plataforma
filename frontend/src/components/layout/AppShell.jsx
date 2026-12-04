@@ -257,9 +257,9 @@ export function AppShell() {
           </nav>
           <p
             className={cn(
-              'shrink-0 px-6 pt-2 pb-4 text-sm font-semibold tracking-wide',
-              premium ? 'text-[#e2b25c]' : 'text-zinc-400',
-              collapsed && 'md:px-0 md:text-center md:text-[10px]',
+              'shrink-0 px-4 pt-4 pb-6 text-center text-3xl font-bold tracking-wide',
+              premium ? 'text-[#e2b25c]' : 'text-brand-600',
+              collapsed && 'md:px-0 md:text-xs',
             )}
           >
             TecnoEdu

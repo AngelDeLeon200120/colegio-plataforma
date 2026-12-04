@@ -52,7 +52,7 @@ export function UserMenu({ compact = false }) {
         <div
           role="menu"
           className={cn(
-            'absolute z-20 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg',
+            'absolute z-50 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg',
             compact ? 'top-full right-0 mt-2 w-64' : 'right-2 bottom-full left-2 mb-1',
           )}
         >

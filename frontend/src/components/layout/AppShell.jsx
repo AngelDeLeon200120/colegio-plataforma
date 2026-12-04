@@ -174,7 +174,7 @@ export function AppShell() {
     <div className="flex h-full flex-col">
       <header
         className={cn(
-          'flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:px-4',
+          'relative z-30 flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:px-4',
           premium ? 'premium-rise border-[#e2b25c]/70 bg-[#faf6ee]' : 'border-zinc-300 bg-white',
         )}
       >

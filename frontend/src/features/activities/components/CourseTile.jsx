@@ -1,35 +1,37 @@
 import { Link } from 'react-router';
-import { Users } from 'lucide-react';
 
-/** Tarjeta de curso en forma de píldora: borde del color de la materia y contenido centrado. */
+/** Tarjeta de curso redonda: arriba una franja curva del color de la materia con docente y grado; abajo la materia. */
 export function CourseTile({ course, to, badge, children }) {
   const [section, subject] = course.name.includes(' · ') ? course.name.split(' · ') : [null, course.name];
   const color = course.color ?? '#1a73e8';
 
   return (
-    <article
-      className="relative flex flex-col items-center rounded-[9999px] border-[6px] bg-white px-16 py-7 text-center transition-shadow hover:shadow-card-hover"
-      style={{ borderColor: color }}
-    >
-      <span
-        className="flex size-14 items-center justify-center rounded-2xl border-[3px] text-2xl font-bold"
-        style={{ borderColor: color, color, backgroundColor: `${color}14` }}
+    <article className="relative aspect-square w-full overflow-hidden rounded-full border-[6px] border-zinc-900 bg-white transition-shadow hover:shadow-card-hover">
+      <div
+        className="absolute top-[-42%] left-1/2 h-[96%] w-[118%] -translate-x-1/2 rounded-[50%] border-[6px] border-zinc-900"
+        style={{ backgroundColor: color }}
         aria-hidden="true"
-      >
-        {subject.charAt(0).toUpperCase()}
-      </span>
-      {section && <p className="mt-2 text-xs font-semibold tracking-[0.2em] text-zinc-500 uppercase">{section}</p>}
-      <Link
-        to={to}
-        className="mt-2 block max-w-full truncate text-2xl leading-tight font-extrabold text-zinc-900 after:absolute after:inset-0 after:rounded-[9999px] hover:underline"
-      >
-        {subject}
-      </Link>
-      <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-zinc-600">
-        <Users className="size-4" /> {course.studentCount} estudiantes
-      </p>
-      {badge && <div className="relative mt-2 flex justify-center">{badge}</div>}
-      {children && <div className="relative mt-3 flex justify-center gap-1">{children}</div>}
+      />
+      <div className="absolute inset-x-0 top-[8%] flex h-[40%] flex-col items-center justify-between text-white">
+        <p className="max-w-[60%] truncate text-sm font-bold tracking-wide">{course.teacherName ?? 'Docente'}</p>
+        <span
+          className="flex aspect-square w-[26%] items-center justify-center rounded-full border-[4px] border-zinc-900 bg-white text-2xl font-extrabold"
+          style={{ color }}
+          aria-hidden="true"
+        >
+          {subject.charAt(0).toUpperCase()}
+        </span>
+        <p className="text-sm font-bold tracking-wide">{section}</p>
+      </div>
+      <div className="absolute inset-x-[12%] top-[58%] flex flex-col items-center text-center">
+        <p className="max-w-full truncate text-2xl leading-tight font-extrabold" style={{ color }}>
+          {subject}
+        </p>
+        <p className="mt-1 text-xs font-medium tracking-wide text-zinc-500">{course.studentCount} estudiantes</p>
+        {badge && <div className="mt-1.5 flex justify-center">{badge}</div>}
+        {children && <div className="relative z-20 mt-2 flex justify-center gap-1">{children}</div>}
+      </div>
+      <Link to={to} className="absolute inset-0 z-10 rounded-full focus-visible:ring-4 focus-visible:ring-brand-300 focus-visible:outline-none" aria-label={`Abrir ${subject}${section ? ` · ${section}` : ''}`} />
     </article>
   );
 }

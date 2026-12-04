@@ -46,7 +46,9 @@ class AcademicRepository extends BaseRepository {
                 WHERE e.school_id = c.school_id AND e.section_id = c.section_id AND e.status = 'ACTIVE') AS student_count,
               (SELECT u.name FROM academic_units u
                 WHERE u.school_id = c.school_id AND u.academic_year_id = sec.academic_year_id AND u.status = 'ACTIVE'
-                ORDER BY u.sequence_no LIMIT 1) AS active_unit
+                ORDER BY u.sequence_no LIMIT 1) AS active_unit,
+              (SELECT CONCAT(t.first_name, ' ', t.last_name) FROM users t
+                WHERE t.school_id = c.school_id AND t.id = c.teacher_id) AS teacher_name
          FROM courses c ${COURSE_JOINS}
          JOIN academic_years ay ON ay.school_id = sec.school_id AND ay.id = sec.academic_year_id AND ay.status = 'ACTIVE'
         WHERE c.school_id = ? AND c.is_active = 1 ${teacherId ? 'AND c.teacher_id = ?' : ''}
@@ -55,7 +57,7 @@ class AcademicRepository extends BaseRepository {
     );
     return rows.map((row) => {
       const { teacherId: _teacher, ...course } = toCourse(row);
-      return { ...course, studentCount: Number(row.student_count), activeUnit: row.active_unit };
+      return { ...course, studentCount: Number(row.student_count), activeUnit: row.active_unit, teacherName: row.teacher_name };
     });
   }
 

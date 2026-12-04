@@ -26,8 +26,8 @@ export function CoursesPage() {
       <h1 className="text-2xl font-normal text-zinc-900">Mis cursos</h1>
       <p className="mt-0.5 text-sm text-zinc-500">Cursos del ciclo activo.</p>
 
-      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(380px,100%),1fr))] gap-6">
-        {isLoading && Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-60 rounded-[9999px]" />)}
+      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),320px))] gap-8">
+        {isLoading && Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="aspect-square rounded-full" />)}
         {isError && <p className="text-sm text-red-600">{error.message}</p>}
         {courses?.length === 0 && <p className="text-sm text-zinc-500">No tienes cursos asignados en el ciclo activo.</p>}
         {courses?.map((course) => (

@@ -14,8 +14,8 @@ export function GradebookIndexPage() {
       <h1 className="text-2xl font-normal text-zinc-900">Cuadro de notas</h1>
       <p className="mt-1 text-sm text-zinc-500">Elige un curso para ver y editar sus notas.</p>
 
-      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
-        {isLoading && Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-44 rounded-lg" />)}
+      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(380px,100%),1fr))] gap-6">
+        {isLoading && Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-52 rounded-[9999px]" />)}
         {isError && <p className="text-sm text-red-600">{error.message}</p>}
         {courses?.length === 0 && <p className="text-sm text-zinc-500">No tienes cursos asignados en el ciclo activo.</p>}
         {courses?.map((course) => (

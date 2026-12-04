@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { ClipboardCheck, Table2, Video } from 'lucide-react';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { usePremium } from '@/features/auth/plan';
 import { useMyCourses } from '@/features/gradebook/hooks';
 import { useTeacherActivities } from '../hooks';
 import { CourseTile } from '../components/CourseTile';
@@ -10,6 +11,7 @@ const iconLinkClass = 'flex size-10 items-center justify-center rounded-full tex
 export function CoursesPage() {
   const { data: courses, isLoading, isError, error } = useMyCourses();
   const { data: activities = [] } = useTeacherActivities();
+  const premium = usePremium();
 
   const sumByCourse = (key) =>
     activities.reduce((map, activity) => {
@@ -24,8 +26,8 @@ export function CoursesPage() {
       <h1 className="text-2xl font-normal text-zinc-900">Mis cursos</h1>
       <p className="mt-0.5 text-sm text-zinc-500">Cursos del ciclo activo.</p>
 
-      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
-        {isLoading && Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-56 rounded-lg" />)}
+      <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(380px,100%),1fr))] gap-6">
+        {isLoading && Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="h-60 rounded-[9999px]" />)}
         {isError && <p className="text-sm text-red-600">{error.message}</p>}
         {courses?.length === 0 && <p className="text-sm text-zinc-500">No tienes cursos asignados en el ciclo activo.</p>}
         {courses?.map((course) => (
@@ -53,9 +55,11 @@ export function CoursesPage() {
             <Link to={`/courses/${course.id}`} className={`relative ${iconLinkClass}`} title="Actividades" aria-label="Actividades">
               <ClipboardCheck className="size-5" />
             </Link>
-            <Link to={`/courses/${course.id}?tab=meetings`} className={`relative ${iconLinkClass}`} title="Reuniones" aria-label="Reuniones">
-              <Video className="size-5" />
-            </Link>
+            {premium && (
+              <Link to={`/courses/${course.id}?tab=meetings`} className={`relative ${iconLinkClass}`} title="Reuniones" aria-label="Reuniones">
+                <Video className="size-5" />
+              </Link>
+            )}
             <Link to={`/courses/${course.id}/gradebook`} className={`relative ${iconLinkClass}`} title="Cuadro de notas" aria-label="Cuadro de notas">
               <Table2 className="size-5" />
             </Link>

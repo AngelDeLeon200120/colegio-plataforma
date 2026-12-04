@@ -198,14 +198,14 @@ export function AppShell() {
 
         <aside
           className={cn(
-            'z-40 shrink-0 overflow-y-auto border-r transition-[width,transform] duration-200',
+            'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform] duration-200',
             premium ? 'border-[#e2b25c]/40 bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]' : 'border-zinc-300 bg-white',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
             collapsed ? 'md:w-[72px]' : 'md:w-72',
           )}
         >
-          <nav className="space-y-0.5 py-2 pr-3">
+          <nav className="flex-1 space-y-0.5 py-2 pr-3">
             {navigation.map((item) => {
               const locked = !premium && isPremiumPage(item.to);
               return (
@@ -255,6 +255,15 @@ export function AppShell() {
               );
             })}
           </nav>
+          <p
+            className={cn(
+              'shrink-0 px-6 pt-2 pb-4 text-sm font-semibold tracking-wide',
+              premium ? 'text-[#e2b25c]' : 'text-zinc-400',
+              collapsed && 'md:px-0 md:text-center md:text-[10px]',
+            )}
+          >
+            TecnoEdu
+          </p>
         </aside>
 
         <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col', premium && 'premium-rise')}>

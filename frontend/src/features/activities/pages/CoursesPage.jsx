@@ -6,7 +6,7 @@ import { useMyCourses } from '@/features/gradebook/hooks';
 import { useTeacherActivities } from '../hooks';
 import { CourseTile } from '../components/CourseTile';
 
-const iconLinkClass = 'flex size-10 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900';
+const iconLinkClass = 'flex size-12 items-center justify-center rounded-full transition-colors hover:bg-black/5';
 
 export function CoursesPage() {
   const { data: courses, isLoading, isError, error } = useMyCourses();
@@ -53,15 +53,15 @@ export function CoursesPage() {
             }
           >
             <Link to={`/courses/${course.id}`} className={`relative ${iconLinkClass}`} title="Actividades" aria-label="Actividades">
-              <ClipboardCheck className="size-5" />
+              <ClipboardCheck className="size-7" />
             </Link>
             {premium && (
               <Link to={`/courses/${course.id}?tab=meetings`} className={`relative ${iconLinkClass}`} title="Reuniones" aria-label="Reuniones">
-                <Video className="size-5" />
+                <Video className="size-7" />
               </Link>
             )}
             <Link to={`/courses/${course.id}/gradebook`} className={`relative ${iconLinkClass}`} title="Cuadro de notas" aria-label="Cuadro de notas">
-              <Table2 className="size-5" />
+              <Table2 className="size-7" />
             </Link>
           </CourseTile>
         ))}

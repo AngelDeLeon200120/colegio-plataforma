@@ -165,7 +165,8 @@ export function AppShell() {
   }, [premium]);
 
   // Si la administración sacó a este docente de la sala, la opción no aparece
-  const navigation = (NAVIGATION_BY_ROLE[role] ?? []).filter((item) => item.to !== STAFF_CHAT_PATH || staffChat?.member !== false);
+  const allowed = (NAVIGATION_BY_ROLE[role] ?? []).filter((item) => item.to !== STAFF_CHAT_PATH || staffChat?.member !== false);
+  const navigation = premium ? allowed : [...allowed.filter((item) => !isPremiumPage(item.to)), ...allowed.filter((item) => isPremiumPage(item.to))];
   const isActive = ({ to, end, alsoActive }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)) || Boolean(alsoActive?.(pathname));
 
   const toggleMenu = () => (window.matchMedia('(min-width: 768px)').matches ? setCollapsed((value) => !value) : setMobileOpen((value) => !value));

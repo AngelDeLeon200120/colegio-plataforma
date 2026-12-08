@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { formatBytes } from '@/lib/format';
 import { ACCEPTED_EXTENSIONS, ACTIVITY_TYPES, MAX_FILES, MAX_FILE_BYTES } from '@/features/homework/model';
-import { useCreateActivity, useUpdateActivity } from '../hooks';
+import { useActivityResources, useCreateActivity, useUpdateActivityWithResources } from '../hooks';
 
 const inputClass =
   'h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm shadow-xs focus:border-zinc-400 focus:ring-2 focus:ring-zinc-200 focus:outline-none disabled:bg-zinc-50';
@@ -25,7 +25,7 @@ function defaultDue() {
 
 /**
  * Crear (con material de apoyo) o editar una actividad.
- * `activity` null = crear. En edición el curso, el tipo y el material no cambian.
+ * `activity` null = crear. En edición el curso y el tipo no cambian.
  */
 export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose }) {
   const editing = Boolean(activity);
@@ -41,13 +41,17 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
   const [inGradebook, setInGradebook] = useState(editing ? activity.inGradebook : true);
   const [confirmRemoval, setConfirmRemoval] = useState(null);
   const [files, setFiles] = useState([]);
+  const [removedIds, setRemovedIds] = useState([]);
   const [fileProblem, setFileProblem] = useState(null);
   const [showProblems, setShowProblems] = useState(false);
   const fileInput = useRef(null);
   const ids = { course: useId(), title: useId(), type: useId(), description: useId(), due: useId(), max: useId(), late: useId() };
 
   const create = useCreateActivity();
-  const update = useUpdateActivity();
+  const update = useUpdateActivityWithResources();
+  const resources = useActivityResources(activity?.id);
+  const keptResources = (resources.data ?? []).filter((file) => !removedIds.includes(file.id));
+  const fileSlots = MAX_FILES - keptResources.length;
   const mutation = editing ? update : create;
 
   const maxScoreValue = maxScore.trim() === '' ? null : Number(maxScore.replace(',', '.'));
@@ -68,7 +72,7 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
       const extension = file.name.toLowerCase().split('.').pop();
       if (!ACCEPTED_EXTENSIONS.includes(extension)) problem = `${file.name}: formato no permitido`;
       else if (file.size > MAX_FILE_BYTES) problem = `${file.name}: supera ${formatBytes(MAX_FILE_BYTES)}`;
-      else if (next.length >= MAX_FILES) problem = `Máximo ${MAX_FILES} archivos`;
+      else if (next.length >= fileSlots) problem = `Máximo ${MAX_FILES} archivos`;
       else next.push(file);
     }
     setFiles(next);
@@ -95,6 +99,8 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
           maxScore: maxScoreValue,
           ...(inGradebook !== activity.inGradebook && { inGradebook }),
           force,
+          removedIds,
+          files,
         });
       } else {
         await create.mutateAsync({
@@ -197,7 +203,15 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
           <label htmlFor={ids.title} className="block text-sm font-medium text-zinc-700">
             Título
           </label>
-          <input id={ids.title} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="ej. Guía de fracciones" data-autofocus className={inputClass} />
+          <input
+            id={ids.title}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={200}
+            placeholder="ej. Guía de fracciones"
+            data-autofocus
+            className={inputClass}
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -226,7 +240,14 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
             <label htmlFor={ids.max} className="block text-sm font-medium text-zinc-700">
               Puntos <span className="font-normal text-zinc-400">(opcional)</span>
             </label>
-            <input id={ids.max} value={maxScore} onChange={(e) => setMaxScore(e.target.value)} inputMode="decimal" placeholder="ej. 100" className={inputClass} />
+            <input
+              id={ids.max}
+              value={maxScore}
+              onChange={(e) => setMaxScore(e.target.value)}
+              inputMode="decimal"
+              placeholder="ej. 100"
+              className={inputClass}
+            />
           </div>
         </div>
 
@@ -270,42 +291,73 @@ export function ActivityFormDialog({ activity, courses, defaultCourseId, onClose
           </span>
         </label>
 
-        {!editing && (
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-zinc-700">
-              Material de apoyo <span className="font-normal text-zinc-400">(opcional)</span>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-zinc-700">
+            Material de apoyo <span className="font-normal text-zinc-400">(opcional)</span>
+          </p>
+          {editing && resources.isLoading && <p className="mb-2 text-xs text-zinc-400">Cargando material…</p>}
+          {keptResources.length > 0 && (
+            <ul className="mb-2 space-y-1">
+              {keptResources.map((file) => (
+                <li key={file.id} className="flex items-center gap-2 rounded-md bg-white px-2.5 py-1.5 text-sm ring-1 ring-zinc-200">
+                  <FileText className="size-4 shrink-0 text-zinc-400" />
+                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                  <span className="text-xs text-zinc-400">{formatBytes(file.size)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setRemovedIds([...removedIds, file.id])}
+                    aria-label={`Quitar ${file.name}`}
+                    className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {removedIds.length > 0 && (
+            <p className="mb-2 text-xs text-amber-700">
+              {removedIds.length === 1 ? 'Al guardar se quitará 1 archivo.' : `Al guardar se quitarán ${removedIds.length} archivos.`}{' '}
+              <button type="button" onClick={() => setRemovedIds([])} className="font-medium underline">
+                Deshacer
+              </button>
             </p>
-            {files.length > 0 && (
-              <ul className="mb-2 space-y-1">
-                {files.map((file) => (
-                  <li key={`${file.name}-${file.size}`} className="flex items-center gap-2 rounded-md bg-zinc-50 px-2.5 py-1.5 text-sm ring-1 ring-zinc-200">
-                    <FileText className="size-4 shrink-0 text-zinc-400" />
-                    <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                    <span className="text-xs text-zinc-400">{formatBytes(file.size)}</span>
-                    <button type="button" onClick={() => setFiles(files.filter((f) => f !== file))} aria-label={`Quitar ${file.name}`} className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200">
-                      <X className="size-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Button size="sm" onClick={() => fileInput.current?.click()} disabled={files.length >= MAX_FILES}>
-              <Paperclip className="size-3.5" /> Adjuntar archivo
-            </Button>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              accept={ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`).join(',')}
-              className="hidden"
-              onChange={(e) => {
-                addFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            {fileProblem && <p className="mt-1 text-xs text-amber-700">{fileProblem}</p>}
-          </div>
-        )}
+          )}
+          {files.length > 0 && (
+            <ul className="mb-2 space-y-1">
+              {files.map((file) => (
+                <li key={`${file.name}-${file.size}`} className="flex items-center gap-2 rounded-md bg-zinc-50 px-2.5 py-1.5 text-sm ring-1 ring-zinc-200">
+                  <FileText className="size-4 shrink-0 text-zinc-400" />
+                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                  <span className="text-xs text-zinc-400">{formatBytes(file.size)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFiles(files.filter((f) => f !== file))}
+                    aria-label={`Quitar ${file.name}`}
+                    className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button size="sm" onClick={() => fileInput.current?.click()} disabled={files.length >= fileSlots}>
+            <Paperclip className="size-3.5" /> Adjuntar archivo
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            accept={ACCEPTED_EXTENSIONS.map((ext) => `.${ext}`).join(',')}
+            className="hidden"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          {fileProblem && <p className="mt-1 text-xs text-amber-700">{fileProblem}</p>}
+        </div>
       </form>
     </Dialog>
   );

@@ -176,6 +176,23 @@ class ActivitiesRepository extends BaseRepository {
     );
   }
 
+  async listResources(activityId) {
+    const rows = await this.query(
+      `SELECT f.id, f.original_name, f.mime_type, f.size_bytes
+         FROM activity_files af
+         JOIN files f ON f.school_id = af.school_id AND f.id = af.file_id AND f.deleted_at IS NULL
+        WHERE af.school_id = ? AND af.activity_id = ?
+        ORDER BY f.id`,
+      [this.schoolId, activityId],
+    );
+    return rows.map((row) => ({ id: row.id, name: row.original_name, mimeType: row.mime_type, size: row.size_bytes }));
+  }
+
+  async unlinkResource(activityId, fileId) {
+    const result = await this.query('DELETE FROM activity_files WHERE school_id = ? AND activity_id = ? AND file_id = ?', [this.schoolId, activityId, fileId]);
+    return result.affectedRows > 0;
+  }
+
   async update(activityId, { title, description, dueAt, allowLate, maxScore }) {
     await this.query(
       `UPDATE activities

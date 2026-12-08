@@ -50,6 +50,28 @@ function useActivityMutation(mutationFn) {
 
 export const useCreateActivity = () => useActivityMutation(({ courseId, ...input }) => activitiesApi.create(courseId, input));
 export const useUpdateActivity = () => useActivityMutation(({ activityId, force, ...body }) => activitiesApi.update(activityId, body, force));
+export function useActivityResources(activityId) {
+  return useQuery({ queryKey: ['activity-resources', activityId], queryFn: () => activitiesApi.resources(activityId), enabled: Boolean(activityId) });
+}
+
+export function useUpdateActivityWithResources() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ activityId, force, removedIds = [], files = [], ...body }) => {
+      const activity = await activitiesApi.update(activityId, body, force);
+      for (const fileId of removedIds) await activitiesApi.removeResource(activityId, fileId);
+      if (files.length) await activitiesApi.addResources(activityId, files);
+      return activity;
+    },
+    onSettled: (_data, _error, { activityId }) => {
+      queryClient.invalidateQueries({ queryKey: ['activity-resources', activityId] });
+      queryClient.invalidateQueries({ queryKey: activityKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['activities'] });
+      queryClient.invalidateQueries({ queryKey: ['gradebook'] });
+    },
+  });
+}
+
 export const useDuplicateActivity = () => useActivityMutation(({ activityId, ...body }) => activitiesApi.duplicate(activityId, body));
 export const usePublishActivity = () => useActivityMutation(activitiesApi.publish);
 export const useCloseActivity = () => useActivityMutation(activitiesApi.close);

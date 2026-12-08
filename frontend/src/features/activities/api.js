@@ -20,6 +20,13 @@ export const activitiesApi = {
   },
 
   update: (activityId, body, force) => api(`/activities/${activityId}${force ? '?force=true' : ''}`, { method: 'PATCH', body }),
+  resources: (activityId) => api(`/activities/${activityId}/resources`),
+  addResources(activityId, files) {
+    const form = new FormData();
+    files.forEach((file) => form.append('files', file));
+    return api(`/activities/${activityId}/resources`, { method: 'POST', body: form });
+  },
+  removeResource: (activityId, fileId) => api(`/activities/${activityId}/resources/${fileId}`, { method: 'DELETE' }),
   duplicate: (activityId, body) => api(`/activities/${activityId}/duplicate`, { method: 'POST', body }),
   publish: (activityId) => api(`/activities/${activityId}/publish`, { method: 'POST' }),
   close: (activityId) => api(`/activities/${activityId}/close`, { method: 'POST' }),

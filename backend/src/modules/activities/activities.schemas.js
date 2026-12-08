@@ -16,6 +16,7 @@ const optionalText = (max) =>
 export const ACTIVITY_TYPES = ['TASK', 'PROJECT', 'EXAM', 'READING', 'PRACTICE'];
 
 export const activityParams = z.object({ activityId: id });
+export const resourceParams = z.object({ activityId: id, fileId: id });
 export const courseParams = z.object({ courseId: id });
 
 export const listQuery = z.object({

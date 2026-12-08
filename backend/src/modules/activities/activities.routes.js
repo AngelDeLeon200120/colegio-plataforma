@@ -3,7 +3,7 @@ import { authorize } from '../../core/middleware/authorize.js';
 import { upload } from '../../core/middleware/upload.js';
 import { validate } from '../../core/middleware/validate.js';
 import { SUBMISSION_EXTENSIONS } from '../../core/security/fileSignature.js';
-import { activityParams, courseParams, createBody, duplicateBody, listQuery, removeQuery, updateBody } from './activities.schemas.js';
+import { activityParams, courseParams, createBody, duplicateBody, listQuery, removeQuery, resourceParams, updateBody } from './activities.schemas.js';
 import { activitiesService } from './activities.service.js';
 
 export const activitiesRouter = Router();
@@ -29,6 +29,19 @@ activitiesRouter.post(
 
 activitiesRouter.patch('/activities/:activityId', staff, validate({ params: activityParams, body: updateBody, query: removeQuery }), async (req, res) => {
   res.json({ data: await activitiesService.update(req.user, req.valid.params.activityId, req.valid.body, req.valid.query) });
+});
+
+activitiesRouter.get('/activities/:activityId/resources', staff, validate({ params: activityParams }), async (req, res) => {
+  res.json({ data: await activitiesService.listResources(req.user, req.valid.params.activityId) });
+});
+
+activitiesRouter.post('/activities/:activityId/resources', staff, resourcesUpload, validate({ params: activityParams }), async (req, res) => {
+  res.status(201).json({ data: await activitiesService.addResources(req.user, req.valid.params.activityId, req.files) });
+});
+
+activitiesRouter.delete('/activities/:activityId/resources/:fileId', staff, validate({ params: resourceParams }), async (req, res) => {
+  await activitiesService.removeResource(req.user, req.valid.params.activityId, req.valid.params.fileId);
+  res.status(204).end();
 });
 
 activitiesRouter.post('/activities/:activityId/duplicate', staff, validate({ params: activityParams, body: duplicateBody }), async (req, res) => {

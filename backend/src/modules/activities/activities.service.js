@@ -10,7 +10,9 @@ import { filesService } from '../files/files.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
 import { activitiesRepository } from './activities.repository.js';
 
-const assertStaff = (user, teacherId) => assertCourseStaff(user, teacherId, 'Solo el docente del curso puede gestionar sus actividades');
+export const MAX_RESOURCES = 5;
+
+const assertStaff =(user, teacherId) => assertCourseStaff(user, teacherId, 'Solo el docente del curso puede gestionar sus actividades');
 
 async function loadActivity(user, activityId) {
   const activity = await activitiesRepository.findForStaff(activityId);
@@ -228,6 +230,34 @@ export const activitiesService = {
       }
     });
     return publicActivity(await activitiesRepository.findForStaff(activity.id));
+  },
+
+  async listResources(user, activityId) {
+    const activity = await loadActivity(user, activityId);
+    return activitiesRepository.listResources(activity.id);
+  },
+
+  async addResources(user, activityId, files = []) {
+    const activity = await loadActivity(user, activityId);
+    if (!files.length) throw AppError.validation([{ field: 'files', issue: 'Adjunta al menos un archivo' }]);
+    const current = await activitiesRepository.listResources(activity.id);
+    if (current.length + files.length > MAX_RESOURCES) {
+      throw AppError.validation([{ field: 'files', issue: `Una actividad admite hasta ${MAX_RESOURCES} archivos de material` }]);
+    }
+    const invalid = files.filter((file) => !matchesSignature(file));
+    if (invalid.length) {
+      throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', `El contenido no coincide con su extensión: ${invalid.map((f) => f.originalname).join(', ')}`);
+    }
+    const fileIds = [];
+    for (const file of files) fileIds.push(await filesService.store(user, file, 'ACTIVITY_RESOURCE'));
+    await activitiesRepository.linkResources(activity.id, fileIds);
+    return activitiesRepository.listResources(activity.id);
+  },
+
+  async removeResource(user, activityId, fileId) {
+    const activity = await loadActivity(user, activityId);
+    const removed = await activitiesRepository.unlinkResource(activity.id, fileId);
+    if (!removed) throw AppError.notFound('Archivo no encontrado en esta actividad');
   },
 
   async duplicate(user, activityId, { courseIds, dueAt, publish }) {

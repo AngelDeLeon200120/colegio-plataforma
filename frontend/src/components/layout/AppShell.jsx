@@ -131,6 +131,12 @@ function PremiumReveal({ name }) {
       >
         <p className="text-center text-4xl text-[#f6f1e7] md:text-5xl" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
           {name}
+          <span
+            className="mt-3 block text-sm font-semibold tracking-[0.35em] text-[#e2b25c] uppercase"
+            style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}
+          >
+            Bienvenido
+          </span>
         </p>
       </div>
     </div>

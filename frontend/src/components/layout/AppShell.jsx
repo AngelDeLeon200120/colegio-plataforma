@@ -21,6 +21,7 @@ import {
   Wallet,
   Lock,
 } from 'lucide-react';
+import logo from '@/assets/tecnoedu-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
 import { useAuthStore } from '@/features/auth/store';
@@ -200,7 +201,7 @@ export function AppShell() {
         <aside
           className={cn(
             'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform] duration-200',
-            premium ? 'border-[#e2b25c]/40 bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]' : 'border-zinc-300 bg-white',
+            premium ? 'border-r-[3px] border-[#e2b25c] bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]' : 'border-zinc-300 bg-white',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
             collapsed ? 'md:w-[72px]' : 'md:w-72',
@@ -256,15 +257,15 @@ export function AppShell() {
               );
             })}
           </nav>
-          <p
+          <div
             className={cn(
-              'shrink-0 px-4 pt-4 pb-6 text-center text-3xl font-bold tracking-wide',
-              premium ? 'text-[#e2b25c]' : 'text-brand-600',
-              collapsed && 'md:px-0 md:text-xs',
+              'flex shrink-0 items-center justify-center border-t px-8 py-5',
+              premium ? 'border-[#e2b25c] bg-[#faf6ee]' : 'border-zinc-200',
+              collapsed && 'md:px-2 md:py-3',
             )}
           >
-            TecnoEdu
-          </p>
+            <img src={logo} alt="TecnoEdu · Educación inteligente" className="w-full max-w-52" />
+          </div>
         </aside>
 
         <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col', premium && 'premium-rise')}>

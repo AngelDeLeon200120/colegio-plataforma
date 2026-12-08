@@ -97,7 +97,7 @@ export function LoginPage() {
   const redirectTo = location.state?.from?.pathname ?? '/';
 
   if (status === 'loading') return <FullScreenLoader />;
-  if (status === 'authenticated') return <Navigate to={redirectTo} replace />;
+  if (status === 'authenticated' && !leaving) return <Navigate to={redirectTo} replace />;
 
   const fieldError = (field) => error?.details?.find((detail) => detail.field === field)?.issue;
 

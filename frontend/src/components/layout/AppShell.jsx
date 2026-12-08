@@ -21,7 +21,6 @@ import {
   Wallet,
   Lock,
 } from 'lucide-react';
-import whiteLogo from '@/assets/tecnoedu-logo-blanco.png';
 import logo from '@/assets/tecnoedu-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
@@ -112,7 +111,7 @@ function SchoolBadge({ name, premium }) {
   );
 }
 
-function PremiumReveal() {
+function PremiumReveal({ name }) {
   const [show, setShow] = useState(() => hasPremiumReveal());
   useEffect(() => {
     if (!show) return undefined;
@@ -130,7 +129,9 @@ function PremiumReveal() {
         style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)' }}
         onAnimationEnd={finish}
       >
-        <img src={whiteLogo} alt="" className="w-[min(50vw,12rem)]" />
+        <p className="text-center text-4xl text-[#f6f1e7] md:text-5xl" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
+          {name}
+        </p>
       </div>
     </div>
   );
@@ -273,7 +274,7 @@ export function AppShell() {
       </div>
 
       <NotificationToasts />
-      {premium && <PremiumReveal />}
+      {premium && <PremiumReveal name={schoolName} />}
     </div>
   );
 }

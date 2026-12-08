@@ -1,6 +1,5 @@
 import { AlertCircle, Building2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import whiteLogo from '@/assets/tecnoedu-logo-blanco.png';
 
 const SERIF = { fontFamily: "Georgia, 'Times New Roman', serif" };
 
@@ -200,12 +199,12 @@ export function PremiumLogin({ schoolName, form, leaving }) {
             className="plp-cover absolute inset-0 flex items-center justify-center"
             style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)', animationDelay: '22ms' }}
           >
-            <div className="plp-cover-text text-center">
-              <img src={whiteLogo} alt="" className="mx-auto w-[min(50vw,12rem)]" />
-              <span className="mt-5 block text-sm font-semibold tracking-[0.35em] text-[#e2b25c] uppercase" style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}>
+            <p className="plp-cover-text text-center text-4xl text-[#f6f1e7] md:text-5xl" style={SERIF}>
+              {schoolName}
+              <span className="mt-3 block text-sm font-semibold tracking-[0.35em] text-[#e2b25c] uppercase" style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}>
                 Bienvenido
               </span>
-            </div>
+            </p>
           </div>
         </div>
       )}

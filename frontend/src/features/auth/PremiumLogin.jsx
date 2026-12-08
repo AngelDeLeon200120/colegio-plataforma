@@ -1,6 +1,6 @@
 import { AlertCircle, Building2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import logo from '@/assets/tecnoedu-logo.png';
+import whiteLogo from '@/assets/tecnoedu-logo-blanco.png';
 
 const SERIF = { fontFamily: "Georgia, 'Times New Roman', serif" };
 
@@ -198,11 +198,11 @@ export function PremiumLogin({ schoolName, form, leaving }) {
           <div className="plp-cover absolute inset-0" style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' }} />
           <div
             className="plp-cover absolute inset-0 flex items-center justify-center"
-            style={{ background: '#fdf5e4', animationDelay: '22ms' }}
+            style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)', animationDelay: '22ms' }}
           >
             <div className="plp-cover-text text-center">
-              <img src={logo} alt="" className="mx-auto w-[min(70vw,22rem)]" />
-              <span className="mt-5 block text-sm font-semibold tracking-[0.35em] text-[#9a6a22] uppercase" style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}>
+              <img src={whiteLogo} alt="" className="mx-auto w-[min(50vw,12rem)]" />
+              <span className="mt-5 block text-sm font-semibold tracking-[0.35em] text-[#e2b25c] uppercase" style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}>
                 Bienvenido
               </span>
             </div>

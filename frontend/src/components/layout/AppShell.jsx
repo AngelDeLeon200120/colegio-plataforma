@@ -21,6 +21,7 @@ import {
   Wallet,
   Lock,
 } from 'lucide-react';
+import whiteLogo from '@/assets/tecnoedu-logo-blanco.png';
 import logo from '@/assets/tecnoedu-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
@@ -124,8 +125,12 @@ function PremiumReveal() {
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
       <div className="premium-uncover absolute inset-0" style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)', animationDelay: '125ms' }} />
-      <div className="premium-uncover absolute inset-0 flex items-center justify-center" style={{ background: '#fdf5e4' }} onAnimationEnd={finish}>
-        <img src={logo} alt="" className="w-[min(70vw,22rem)]" />
+      <div
+        className="premium-uncover absolute inset-0 flex items-center justify-center"
+        style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)' }}
+        onAnimationEnd={finish}
+      >
+        <img src={whiteLogo} alt="" className="w-[min(50vw,12rem)]" />
       </div>
     </div>
   );

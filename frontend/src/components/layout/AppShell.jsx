@@ -111,7 +111,7 @@ function SchoolBadge({ name, premium }) {
   );
 }
 
-function PremiumReveal({ name }) {
+function PremiumReveal() {
   const [show, setShow] = useState(() => hasPremiumReveal());
   useEffect(() => {
     if (!show) return undefined;
@@ -124,14 +124,8 @@ function PremiumReveal({ name }) {
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
       <div className="premium-uncover absolute inset-0" style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)', animationDelay: '125ms' }} />
-      <div
-        className="premium-uncover absolute inset-0 flex items-center justify-center"
-        style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)' }}
-        onAnimationEnd={finish}
-      >
-        <p className="text-center text-4xl text-[#f6f1e7] md:text-5xl" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
-          {name}
-        </p>
+      <div className="premium-uncover absolute inset-0 flex items-center justify-center" style={{ background: '#fdf5e4' }} onAnimationEnd={finish}>
+        <img src={logo} alt="" className="w-[min(70vw,22rem)]" />
       </div>
     </div>
   );
@@ -274,7 +268,7 @@ export function AppShell() {
       </div>
 
       <NotificationToasts />
-      {premium && <PremiumReveal name={schoolName} />}
+      {premium && <PremiumReveal />}
     </div>
   );
 }

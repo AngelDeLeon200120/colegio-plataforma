@@ -78,6 +78,13 @@ async function resolveScope(audience, gradeLevelId, sectionId) {
   return { gradeLevelId, sectionId: null, place: grade.short_name };
 }
 
+async function resolveTeachers(teacherIds) {
+  const unique = [...new Set(teacherIds)];
+  const found = await meetingsRepository.findActiveTeachers(unique);
+  if (found.length !== unique.length) throw AppError.validation([{ field: 'teacherIds', issue: 'Algún maestro elegido no existe o no está activo' }]);
+  return found;
+}
+
 async function loadManaged(user, meetingId) {
   const meeting = await meetingsRepository.findVisible(user, meetingId);
   if (!meeting) throw AppError.notFound('Reunión no encontrada');
@@ -92,7 +99,10 @@ async function findRecipients(connection, meeting) {
   }
   const repo = meetingsRepository.withConnection(connection);
   const scope = { gradeLevelId: meeting.gradeLevelId, sectionId: meeting.sectionId };
-  if (meeting.audience === 'TEACHERS') return { userIds: await repo.findScopeTeacherIds(scope), guardians: [] };
+  if (meeting.audience === 'TEACHERS') {
+    const invited = await repo.findInviteeIds(meeting.id);
+    return { userIds: invited.length ? invited : await repo.findScopeTeacherIds(scope), guardians: [] };
+  }
   return { userIds: await repo.findScopeStudentUserIds(scope), guardians: await repo.findScopeGuardians(scope) };
 }
 
@@ -161,12 +171,14 @@ export const meetingsService = {
     return present(user, await meetingsRepository.findVisible(user, id), await meetingsRepository.findSchoolSlug());
   },
 
-  async createForAudience(user, { audience, gradeLevelId, sectionId, ...input }) {
-    const scope = await resolveScope(audience, gradeLevelId ?? null, sectionId ?? null);
+  async createForAudience(user, { audience, gradeLevelId, sectionId, teacherIds, ...input }) {
+    const invited = audience === 'TEACHERS' && teacherIds?.length ? await resolveTeachers(teacherIds) : [];
+    const scope = invited.length ? { gradeLevelId: null, sectionId: null, place: 'ELEG' } : await resolveScope(audience, gradeLevelId ?? null, sectionId ?? null);
     const id = await withTransaction(async (connection, afterCommit) => {
       const repo = meetingsRepository.withConnection(connection);
       const code = await generateCode(repo, audiencePrefix(audience, scope.place));
       const meetingId = await repo.insert({ ...input, audience, gradeLevelId: scope.gradeLevelId, sectionId: scope.sectionId, code, createdBy: user.id });
+      await repo.insertInvitees(meetingId, invited);
       const meeting = await repo.findVisible(user, meetingId);
       await notifyMeeting(connection, afterCommit, { meeting, user, kind: 'created' });
       return meetingId;

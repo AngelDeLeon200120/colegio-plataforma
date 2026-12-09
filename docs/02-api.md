@@ -273,7 +273,7 @@ Una publicación nueva crea una notificación `POST` para toda la comunidad acti
 | GET | `/meetings?courseId=&from=&to=` | todos | Reuniones de las clases que ve la persona y las generales a las que está invitada (`audience`: `COURSE`, `STUDENTS`, `TEACHERS`) → `{ meetings[] (con code, joinUrl, canManage), canSchedule }` |
 | GET | `/meetings/by-code/:code` | todos | Busca por código en todo el colegio: quien tiene el código puede unirse aunque no sea de sus clases (`404` si no existe). Nunca cruza a otro colegio |
 | POST | `/courses/:id/meetings` | T*, A | `{ title, startsAt, durationMinutes?, provider: JITSI | EXTERNAL, externalUrl?, description? }`. Genera un **código único por reunión** (`MAT-3ROB-K7Q2X9`) |
-| POST | `/meetings` | A | Reunión general: `{ audience: STUDENTS | TEACHERS, gradeLevelId?, sectionId?, title, startsAt, … }`. Alumnos: grado obligatorio (sin sección = todas las secciones del ciclo activo) y avisa también a sus familias. Maestros: los que dan clase o son guías en el grado o la sección; sin grado, todos los maestros. Código `ALU-3ROB-…` o `MAE-3RO-…`. Para y grado no se cambian después |
+| POST | `/meetings` | A | Reunión general: `{ audience: STUDENTS | TEACHERS, gradeLevelId?, sectionId?, title, startsAt, … }`. Alumnos: grado obligatorio (sin sección = todas las secciones del ciclo activo) y avisa también a sus familias. Maestros: `teacherIds: [ids]` invita solo a esos (código `MAE-ELEG-…`); sin `teacherIds`, a los que dan clase o son guías en el grado o la sección, y sin grado a todos los maestros. Código `ALU-3ROB-…` o `MAE-3RO-…`. Para y grado no se cambian después |
 | PATCH | `/meetings/:id` | T*, A | Edita (no si está cancelada) |
 | POST | `/meetings/:id/cancel` | T*, A | Cancela y avisa |
 

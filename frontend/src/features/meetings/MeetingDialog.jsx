@@ -19,11 +19,59 @@ const TARGETS = [
 
 const DESCRIPTIONS = {
   COURSE: 'Se genera un código único para esta clase y se avisa a estudiantes y familias.',
-  TEACHERS: 'Se genera un código único y se avisa a los maestros que dan clase en el grado o la sección elegidos.',
+  TEACHERS: 'Se genera un código único y se avisa solo a los maestros invitados.',
   STUDENTS: 'Se genera un código único y se avisa a los alumnos del grado o la sección elegidos y a sus familias.',
 };
 
-function AudienceFields({ target, gradeId, setGradeId, sectionId, setSectionId }) {
+function TeacherPicker({ mode, setMode, picked, setPicked }) {
+  const { data: structure, isLoading } = useAcademicStructure();
+  const teachers = structure?.teachers ?? [];
+  const toggle = (teacherId) => setPicked(picked.includes(teacherId) ? picked.filter((id) => id !== teacherId) : [...picked, teacherId]);
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1.5 text-sm font-medium text-zinc-700">Maestros</legend>
+      <div className="flex flex-wrap gap-4 text-sm text-zinc-700">
+        <label className="flex items-center gap-2">
+          <input type="radio" name="teacher-mode" checked={mode === 'ALL'} onChange={() => setMode('ALL')} className="accent-brand-600" />
+          Todos los maestros
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="teacher-mode" checked={mode === 'PICK'} onChange={() => setMode('PICK')} className="accent-brand-600" />
+          Elegir quiénes
+        </label>
+      </div>
+      {mode === 'PICK' && (
+        <div className="rounded-lg border border-zinc-200">
+          <div className="flex items-center gap-3 border-b border-zinc-100 px-3 py-2 text-xs">
+            <span className="mr-auto text-zinc-500">
+              {picked.length} de {teachers.length} marcados
+            </span>
+            <button type="button" onClick={() => setPicked(teachers.map((teacher) => teacher.id))} className="font-medium text-brand-700 hover:underline">
+              Marcar todos
+            </button>
+            <button type="button" onClick={() => setPicked([])} className="font-medium text-brand-700 hover:underline">
+              Ninguno
+            </button>
+          </div>
+          {isLoading && <p className="px-3 py-2 text-sm text-zinc-500">Cargando maestros…</p>}
+          {!isLoading && teachers.length === 0 && <p className="px-3 py-2 text-sm text-zinc-500">No hay maestros activos.</p>}
+          <ul className="max-h-44 overflow-y-auto py-1">
+            {teachers.map((teacher) => (
+              <li key={teacher.id}>
+                <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm text-zinc-800 hover:bg-zinc-50">
+                  <input type="checkbox" checked={picked.includes(teacher.id)} onChange={() => toggle(teacher.id)} className="accent-brand-600" />
+                  {teacher.name}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function AudienceFields({ gradeId, setGradeId, sectionId, setSectionId }) {
   const { data: structure, isLoading } = useAcademicStructure();
   const grades = structure?.gradeLevels ?? [];
   const sections = (structure?.sections ?? []).filter((section) => String(section.gradeLevelId) === gradeId);
@@ -41,7 +89,7 @@ function AudienceFields({ target, gradeId, setGradeId, sectionId, setSectionId }
             disabled={isLoading}
             className={inputClass}
           >
-            <option value="">{target === 'TEACHERS' ? 'Todos los maestros' : 'Elige el grado'}</option>
+            <option value="">Elige el grado</option>
             {grades.map((grade) => (
               <option key={grade.id} value={grade.id}>
                 {grade.name}
@@ -80,6 +128,8 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
   const [target, setTarget] = useState(meeting?.audience ?? (chooseTarget && !courses.length && !defaultCourseId ? 'TEACHERS' : 'COURSE'));
   const [gradeId, setGradeId] = useState('');
   const [sectionId, setSectionId] = useState('');
+  const [teacherMode, setTeacherMode] = useState('ALL');
+  const [pickedTeachers, setPickedTeachers] = useState([]);
   const [courseId, setCourseId] = useState(String(meeting?.course.id ?? defaultCourseId ?? courses[0]?.id ?? ''));
   const [title, setTitle] = useState(meeting?.title ?? '');
   const [startsAt, setStartsAt] = useState(toLocalInput(meeting ? new Date(meeting.startsAt) : nextHalfHour()));
@@ -99,6 +149,7 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
   const problems = [
     !editing && !general && !effectiveCourseId && 'Elige la clase.',
     !editing && target === 'STUDENTS' && !gradeId && 'Elige el grado.',
+    !editing && target === 'TEACHERS' && teacherMode === 'PICK' && !pickedTeachers.length && 'Marca al menos un maestro.',
     title.trim().length < 3 && 'El título debe tener al menos 3 caracteres.',
     Number.isNaN(start.getTime()) && 'Indica la fecha y hora.',
     provider === 'EXTERNAL' && !/^https:\/\/\S+$/.test(externalUrl.trim()) && 'Pega un enlace que empiece con https://',
@@ -117,7 +168,9 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
     const variables = editing
       ? { meetingId: meeting.id, ...body }
       : general
-        ? { ...body, audience: target, gradeLevelId: gradeId ? Number(gradeId) : null, sectionId: sectionId ? Number(sectionId) : null }
+        ? target === 'TEACHERS'
+          ? { ...body, audience: target, teacherIds: teacherMode === 'PICK' ? pickedTeachers : undefined }
+          : { ...body, audience: target, gradeLevelId: Number(gradeId), sectionId: sectionId ? Number(sectionId) : null }
         : { courseId: Number(effectiveCourseId), ...body };
     mutation.mutate(variables, {
       onSuccess: (saved) => (onSaved ? onSaved(saved) : onClose()),
@@ -173,8 +226,11 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
             </div>
           </fieldset>
         )}
-        {chooseTarget && general && (
-          <AudienceFields target={target} gradeId={gradeId} setGradeId={setGradeId} sectionId={sectionId} setSectionId={setSectionId} />
+        {chooseTarget && target === 'STUDENTS' && (
+          <AudienceFields gradeId={gradeId} setGradeId={setGradeId} sectionId={sectionId} setSectionId={setSectionId} />
+        )}
+        {chooseTarget && target === 'TEACHERS' && (
+          <TeacherPicker mode={teacherMode} setMode={setTeacherMode} picked={pickedTeachers} setPicked={setPickedTeachers} />
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           {general ? (

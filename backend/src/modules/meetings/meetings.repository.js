@@ -6,7 +6,8 @@ const MEETING_COLUMNS = `
   m.title, m.description, m.starts_at, m.duration_minutes, m.code, m.provider, m.external_url, m.status, m.created_at,
   c.teacher_id, sec.id AS section_id, sub.name AS subject_name, sub.color AS subject_color,
   gl.short_name AS grade_name, sec.name AS section_name, t.first_name AS teacher_first_name, t.last_name AS teacher_last_name,
-  o.first_name AS organizer_first_name, o.last_name AS organizer_last_name`;
+  o.first_name AS organizer_first_name, o.last_name AS organizer_last_name,
+  (SELECT COUNT(*) FROM meeting_invitees mi WHERE mi.school_id = m.school_id AND mi.meeting_id = m.id) AS invitee_count`;
 
 const MEETING_JOINS = `
   FROM meetings m
@@ -32,12 +33,15 @@ function meetingVisibility(user) {
   if (user.role === 'TEACHER') {
     return {
       sql: `((m.audience = 'COURSE' AND ${course.sql})
-          OR (m.audience = 'TEACHERS' AND (m.grade_level_id IS NULL OR EXISTS (
-                SELECT 1 FROM sections vs
-                 WHERE vs.school_id = m.school_id AND ${MEETING_SCOPE}
-                   AND (vs.homeroom_teacher_id = ?
-                        OR EXISTS (SELECT 1 FROM courses vc WHERE vc.school_id = vs.school_id AND vc.section_id = vs.id AND vc.teacher_id = ? AND vc.is_active = 1))))))`,
-      params: [...course.params, user.id, user.id],
+          OR (m.audience = 'TEACHERS' AND (
+                EXISTS (SELECT 1 FROM meeting_invitees mi WHERE mi.school_id = m.school_id AND mi.meeting_id = m.id AND mi.user_id = ?)
+                OR (NOT EXISTS (SELECT 1 FROM meeting_invitees mi WHERE mi.school_id = m.school_id AND mi.meeting_id = m.id)
+                    AND (m.grade_level_id IS NULL OR EXISTS (
+                      SELECT 1 FROM sections vs
+                       WHERE vs.school_id = m.school_id AND ${MEETING_SCOPE}
+                         AND (vs.homeroom_teacher_id = ?
+                              OR EXISTS (SELECT 1 FROM courses vc WHERE vc.school_id = vs.school_id AND vc.section_id = vs.id AND vc.teacher_id = ? AND vc.is_active = 1))))))))`,
+      params: [...course.params, user.id, user.id, user.id],
     };
   }
   return {
@@ -56,6 +60,8 @@ function meetingVisibility(user) {
 function audienceName(row) {
   const place = row.section_name ? `${row.grade_name} ${row.section_name}` : row.grade_name ? `${row.grade_name} · todas las secciones` : null;
   if (row.audience === 'STUDENTS') return `Alumnos de ${place}`;
+  const invited = Number(row.invitee_count);
+  if (invited) return invited === 1 ? '1 maestro invitado' : `${invited} maestros invitados`;
   return place ? `Maestros de ${place}` : 'Todos los maestros';
 }
 
@@ -79,6 +85,7 @@ const toMeeting = (row) => {
     createdAt: row.created_at,
     teacherId: row.teacher_id,
     organizer,
+    inviteeCount: Number(row.invitee_count),
     course: {
       id: row.course_id,
       name,
@@ -210,6 +217,24 @@ class MeetingsRepository extends BaseRepository {
       [this.schoolId, ...filter.params],
     );
     return rows.map((row) => row.id);
+  }
+
+  async findActiveTeachers(userIds) {
+    const rows = await this.query(
+      `SELECT id FROM users WHERE school_id = ? AND role = 'TEACHER' AND status = 'ACTIVE' AND deleted_at IS NULL AND id IN (${userIds.map(() => '?').join(', ')})`,
+      [this.schoolId, ...userIds],
+    );
+    return rows.map((row) => row.id);
+  }
+
+  async findInviteeIds(meetingId) {
+    const rows = await this.query('SELECT user_id FROM meeting_invitees WHERE school_id = ? AND meeting_id = ?', [this.schoolId, meetingId]);
+    return rows.map((row) => row.user_id);
+  }
+
+  async insertInvitees(meetingId, userIds) {
+    if (!userIds.length) return;
+    await this.query(`INSERT INTO meeting_invitees (school_id, meeting_id, user_id) VALUES ${userIds.map(() => '(?, ?, ?)').join(', ')}`, userIds.flatMap((userId) => [this.schoolId, meetingId, userId]));
   }
 
   async insert(meeting) {

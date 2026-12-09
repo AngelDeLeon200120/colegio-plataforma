@@ -903,6 +903,17 @@ CREATE TABLE IF NOT EXISTS meetings (
   CONSTRAINT fk_meetings_section FOREIGN KEY (school_id, section_id) REFERENCES sections (school_id, id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS meeting_invitees (
+  school_id   BIGINT UNSIGNED NOT NULL,
+  meeting_id  BIGINT UNSIGNED NOT NULL COMMENT 'Reunión para maestros elegidos uno por uno',
+  user_id     BIGINT UNSIGNED NOT NULL COMMENT 'Maestro invitado; si la reunión no tiene filas, se invita por grado o a todos',
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (meeting_id, user_id),
+  KEY ix_meeting_invitees_user (school_id, user_id),
+  CONSTRAINT fk_meeting_invitees_meeting FOREIGN KEY (school_id, meeting_id) REFERENCES meetings (school_id, id),
+  CONSTRAINT fk_meeting_invitees_user    FOREIGN KEY (school_id, user_id) REFERENCES users (school_id, id)
+) ENGINE=InnoDB;
+
 -- -----------------------------------------------------------------------------
 -- CALENDARIO GENERAL: eventos que administra la administración.
 -- section_id NULL = para todo el colegio.

@@ -41,6 +41,7 @@ const audienceBody = z
     audience: z.enum(['STUDENTS', 'TEACHERS']),
     gradeLevelId: id.nullable().optional(),
     sectionId: id.nullable().optional(),
+    teacherIds: z.array(id).max(500).optional(),
   })
   .superRefine(requireLink)
   .superRefine((value, ctx) => {

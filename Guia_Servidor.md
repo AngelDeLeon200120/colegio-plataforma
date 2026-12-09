@@ -362,6 +362,45 @@ Los errores que manda la propia API (por ejemplo, un 503 cuando la base de datos
 
 Sin HTTPS, el navegador no permite el *service worker*, y al abrir o recargar la plataforma sin internet sale su propia página de error (el dinosaurio) en vez del robot. El balanceador usa un certificado firmado por la **misma CA propia** del servidor (sección 4): los equipos que ya confían en ella no tienen que instalar nada más.
 
+Hay dos formas, según dónde esté la CA.
+
+#### Con la CA en el propio balanceador (la que se usa desde diciembre de 2026)
+
+El servidor 192.168.0.9 no está en la red, así que la CA se crea en el balanceador, en `/etc/colegio/pki`, y su llave nunca sale de ahí. Todo lo hace [`deploy/scripts/preparar-https-balanceador.sh`](deploy/scripts/preparar-https-balanceador.sh):
+
+- crea la CA (solo si no existe) y el certificado para la IP;
+- instala el certificado, `/ca.crt` y la página del robot;
+- guarda el sitio actual y pone [`deploy/nginx/balanceador.conf`](deploy/nginx/balanceador.conf);
+- revisa la configuración con `nginx -t` y recarga Nginx. Si hay error, regresa solo al sitio anterior;
+- abre el puerto 443.
+
+Se puede volver a correr sin romper nada: la CA y el certificado que ya existen se respetan.
+
+En la computadora de desarrollo, desde la carpeta del proyecto:
+
+```powershell
+# Explicación: copia al balanceador el script, el sitio de Nginx y la página del robot
+scp deploy/scripts/preparar-https-balanceador.sh deploy/nginx/balanceador.conf deploy/nginx/caido.html tecnoedu@192.168.0.10:/tmp/
+```
+
+```powershell
+# Explicación: entra al balanceador
+ssh tecnoedu@192.168.0.10
+```
+
+En el balanceador (pide la contraseña de sudo):
+
+```bash
+# Explicación: quita los finales de línea de Windows y prepara el HTTPS para 192.168.0.10
+sed -i 's/\r$//' /tmp/preparar-https-balanceador.sh && sudo bash /tmp/preparar-https-balanceador.sh 192.168.0.10
+```
+
+Al final debe decir **"Listo: https://192.168.0.10"**. Después se instala la CA en cada equipo y celular desde **http://192.168.0.10/ca.crt**, con los pasos de la sección 4 (cambiando la IP), y se prueba como en el paso 6 de abajo.
+
+Si más adelante vuelve un servidor de la plataforma, su certificado se puede firmar con esta misma CA, así los equipos no tienen que instalar otra.
+
+#### Con la CA en el servidor 192.168.0.9
+
 El certificado se firma en el servidor 192.168.0.9, porque ahí está la llave de la CA y esa llave no sale de ahí. Al balanceador solo llegan su certificado, su llave y la parte pública de la CA.
 
 Mientras no todos los equipos tengan la CA instalada, el puerto 80 sigue sirviendo la plataforma por HTTP. Así nadie se queda sin entrar.

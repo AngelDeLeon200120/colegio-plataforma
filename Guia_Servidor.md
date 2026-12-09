@@ -303,10 +303,16 @@ Cuando el equipo de la plataforma está apagado o sin red, el balanceador (192.1
 
 Si la plataforma abre pero la API no responde, eso lo resuelve la propia aplicación: muestra la misma animación y se recupera sola.
 
-Si cambia la animación (`frontend/src/assets/error-404.json`), se vuelve a armar la página en la computadora de desarrollo:
+Sin internet en el equipo de la persona, el balanceador no participa. Para que no salga el dinosaurio del navegador, la aplicación instala un *service worker* ([`frontend/public/sw.js`](frontend/public/sw.js)). Ese archivo guarda la misma página del robot ([`frontend/public/sin-conexion.html`](frontend/public/sin-conexion.html)) y la entrega cuando la página no se puede abrir.
+
+- Solo guarda esa página, nunca el resto de la aplicación, así que cada publicación se ve al momento.
+- Funciona desde la segunda visita.
+- Los navegadores solo lo permiten en **HTTPS** con un certificado de confianza, o en `localhost`. Por `http://192.168.0.10` no se instala y se sigue viendo el dinosaurio.
+
+Si cambia la animación (`frontend/src/assets/error-404.json`), se vuelven a armar las dos páginas en la computadora de desarrollo:
 
 ```powershell
-# Explicación: arma deploy/nginx/caido.html con la animación y el reproductor adentro
+# Explicación: arma deploy/nginx/caido.html y frontend/public/sin-conexion.html con la animación y el reproductor adentro
 node deploy/scripts/generar-pagina-caida.mjs
 ```
 

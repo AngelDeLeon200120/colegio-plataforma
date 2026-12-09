@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>Plataforma en mantenimiento</title>
+<title>Plataforma no disponible</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#fff;color:#18181b;
@@ -21,8 +21,8 @@
 <body>
 <main role="alert">
   <div id="animacion" aria-hidden="true"></div>
-  <h1>La plataforma no está disponible</h1>
-  <p>Estamos trabajando para que vuelva lo antes posible. No cierres esta página: en cuanto vuelva, se abre sola.</p>
+  <h1 id="titulo">La plataforma no está disponible</h1>
+  <p id="mensaje">Estamos trabajando para que vuelva lo antes posible. No cierres esta página: en cuanto vuelva, se abre sola.</p>
   <button id="reintentar" type="button">Reintentar ahora</button>
   <small id="estado">Revisando de nuevo en unos segundos…</small>
 </main>
@@ -36,7 +36,19 @@
 
   var button = document.getElementById('reintentar');
   var status = document.getElementById('estado');
+  var title = document.getElementById('titulo');
+  var message = document.getElementById('mensaje');
   var timer;
+
+  function describe() {
+    if (navigator.onLine === false) {
+      title.textContent = 'Sin conexión a internet';
+      message.textContent = 'Revisa tu Wi-Fi o tus datos. No cierres esta página: en cuanto vuelva la conexión, la plataforma se abre sola.';
+    } else {
+      title.textContent = 'La plataforma no está disponible';
+      message.textContent = 'Estamos trabajando para que vuelva lo antes posible. No cierres esta página: en cuanto vuelva, se abre sola.';
+    }
+  }
 
   function check() {
     clearTimeout(timer);
@@ -51,6 +63,9 @@
       });
   }
 
+  describe();
+  window.addEventListener('offline', describe);
+  window.addEventListener('online', function () { describe(); check(); });
   button.addEventListener('click', check);
   timer = setTimeout(check, 15000);
 })();

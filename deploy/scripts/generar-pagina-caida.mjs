@@ -1,7 +1,8 @@
-// Explicación: arma deploy/nginx/caido.html, la página que muestra el balanceador cuando la plataforma no responde.
+// Explicación: arma la página del robot que se ve cuando la plataforma no se puede abrir. Escribe el mismo archivo en dos lugares:
+// Explicación: deploy/nginx/caido.html (la muestra el balanceador si el servidor está caído) y frontend/public/sin-conexion.html (la guarda el service worker para cuando no hay internet).
 // Explicación: lleva dentro la animación y el reproductor (lottie-web), así funciona aunque el servidor esté apagado.
 // Explicación: se ejecuta desde la carpeta del proyecto con: node deploy/scripts/generar-pagina-caida.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -14,7 +15,7 @@ const html = `<!doctype html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>Plataforma en mantenimiento</title>
+<title>Plataforma no disponible</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#fff;color:#18181b;
@@ -31,8 +32,8 @@ const html = `<!doctype html>
 <body>
 <main role="alert">
   <div id="animacion" aria-hidden="true"></div>
-  <h1>La plataforma no está disponible</h1>
-  <p>Estamos trabajando para que vuelva lo antes posible. No cierres esta página: en cuanto vuelva, se abre sola.</p>
+  <h1 id="titulo">La plataforma no está disponible</h1>
+  <p id="mensaje">Estamos trabajando para que vuelva lo antes posible. No cierres esta página: en cuanto vuelva, se abre sola.</p>
   <button id="reintentar" type="button">Reintentar ahora</button>
   <small id="estado">Revisando de nuevo en unos segundos…</small>
 </main>
@@ -45,7 +46,19 @@ const html = `<!doctype html>
 
   var button = document.getElementById('reintentar');
   var status = document.getElementById('estado');
+  var title = document.getElementById('titulo');
+  var message = document.getElementById('mensaje');
   var timer;
+
+  function describe() {
+    if (navigator.onLine === false) {
+      title.textContent = 'Sin conexión a internet';
+      message.textContent = 'Revisa tu Wi-Fi o tus datos. No cierres esta página: en cuanto vuelva la conexión, la plataforma se abre sola.';
+    } else {
+      title.textContent = 'La plataforma no está disponible';
+      message.textContent = 'Estamos trabajando para que vuelva lo antes posible. No cierres esta página: en cuanto vuelva, se abre sola.';
+    }
+  }
 
   function check() {
     clearTimeout(timer);
@@ -60,6 +73,9 @@ const html = `<!doctype html>
       });
   }
 
+  describe();
+  window.addEventListener('offline', describe);
+  window.addEventListener('online', function () { describe(); check(); });
   button.addEventListener('click', check);
   timer = setTimeout(check, 15000);
 })();
@@ -68,5 +84,8 @@ const html = `<!doctype html>
 </html>
 `;
 
-writeFileSync(`${root}deploy/nginx/caido.html`, html);
-console.log(`deploy/nginx/caido.html listo (${Math.round(html.length / 1024)} KB)`);
+mkdirSync(`${root}frontend/public`, { recursive: true });
+for (const target of ['deploy/nginx/caido.html', 'frontend/public/sin-conexion.html']) {
+  writeFileSync(`${root}${target}`, html);
+  console.log(`${target} listo (${Math.round(html.length / 1024)} KB)`);
+}

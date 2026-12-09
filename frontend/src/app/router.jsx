@@ -27,6 +27,8 @@ import { NotificationsPage } from '@/features/notifications/NotificationsPage';
 import { ReportCardPage } from '@/features/reportcard/ReportCardPage';
 import { StudentSummaryPage } from '@/features/summary/StudentSummaryPage';
 import { ReviewSubmissionsPage } from '@/features/submissions/pages/ReviewSubmissionsPage';
+import { PlatformLoginPage } from '@/features/platform/PlatformLoginPage';
+import { PlatformPage } from '@/features/platform/PlatformPage';
 
 const HOME_BY_ROLE = {
   ADMIN: '/home',
@@ -51,6 +53,8 @@ function ActivitiesRedirect() {
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/plataforma/login', element: <PlatformLoginPage /> },
+  { path: '/plataforma', element: <PlatformPage /> },
   {
     element: <RequireAuth />,
     children: [

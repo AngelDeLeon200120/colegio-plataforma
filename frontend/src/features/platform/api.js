@@ -1,0 +1,58 @@
+import { ApiError } from '@/lib/apiClient';
+import { usePlatformStore } from './store';
+
+const API_URL = import.meta.env.VITE_API_URL ?? '';
+
+let refreshing = null;
+
+export function refreshPlatformSession() {
+  refreshing ??= fetch(`${API_URL}/api/v1/platform/auth/refresh`, { method: 'POST', credentials: 'include' })
+    .then(async (res) => {
+      if (!res.ok) throw new Error('refresh failed');
+      usePlatformStore.getState().setSession((await res.json()).data);
+      return true;
+    })
+    .catch(() => {
+      usePlatformStore.getState().clear();
+      return false;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function platformApi(path, { method = 'GET', body, retry = true } = {}) {
+  const token = usePlatformStore.getState().accessToken;
+  const res = await fetch(`${API_URL}/api/v1/platform${path}`, {
+    method,
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (res.status === 204) return null;
+  const payload = await res.json().catch(() => null);
+  if (res.status === 401 && payload?.error?.code === 'TOKEN_EXPIRED' && retry && (await refreshPlatformSession())) {
+    return platformApi(path, { method, body, retry: false });
+  }
+  if (res.status === 401 && !path.startsWith('/auth/')) usePlatformStore.getState().clear();
+  if (!res.ok) throw new ApiError(res.status, payload?.error);
+  return payload?.data;
+}
+
+export const platformApiClient = {
+  login: (body) => platformApi('/auth/login', { method: 'POST', body }),
+  logout: () => platformApi('/auth/logout', { method: 'POST' }),
+  schools: () => platformApi('/schools'),
+  createSchool: (body) => platformApi('/schools', { method: 'POST', body }),
+  updateSchool: (id, body) => platformApi(`/schools/${id}`, { method: 'PATCH', body }),
+  schoolAdmins: (id) => platformApi(`/schools/${id}/admins`),
+  resetSchoolAdmin: (id, userId) => platformApi(`/schools/${id}/admins/${userId}/reset-password`, { method: 'POST' }),
+  admins: () => platformApi('/admins'),
+  createAdmin: (body) => platformApi('/admins', { method: 'POST', body }),
+};

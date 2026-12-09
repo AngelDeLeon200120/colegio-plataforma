@@ -14,7 +14,11 @@ export async function schoolPlan(schoolId = getTenant().schoolId) {
   return plan;
 }
 
-export const isPremiumSchool = async (schoolId) => (await schoolPlan(schoolId)) === 'PREMIUM';
+export function forgetSchoolPlan(schoolId) {
+  cache.delete(schoolId);
+}
+
+export const isPremiumSchool =async (schoolId) => (await schoolPlan(schoolId)) === 'PREMIUM';
 
 export const PREMIUM_PATHS = [
   '/attendance',

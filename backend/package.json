@@ -10,7 +10,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "token": "node scripts/dev-token.js",
-    "hash": "node scripts/hash-password.js"
+    "hash": "node scripts/hash-password.js",
+    "crear-superadmin": "node scripts/create-platform-admin.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

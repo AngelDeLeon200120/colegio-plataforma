@@ -1,0 +1,78 @@
+import { withTransaction } from '../../core/db/transaction.js';
+import { AppError } from '../../core/errors/AppError.js';
+import { runWithTenant } from '../../core/middleware/tenantContext.js';
+import { forgetSchoolPlan } from '../../core/plan.js';
+import { generateTemporaryPassword, hashPassword } from '../../core/security/password.js';
+import { createAccount } from '../admin/users.service.js';
+import { adminUsersRepository } from '../admin/users.repository.js';
+import { adminUsersService } from '../admin/users.service.js';
+import { platformRepository } from './platform.repository.js';
+
+const asPlatform = (schoolId, work) => runWithTenant({ schoolId, userId: null, role: 'PLATFORM' }, work);
+
+async function loadSchool(id) {
+  const school = await platformRepository.findSchool(id);
+  if (!school) throw AppError.notFound('Colegio no encontrado');
+  return school;
+}
+
+export const platformService = {
+  listSchools: () => platformRepository.listSchools(),
+
+  async createSchool(actor, { name, slug, plan, timezone, year, admin }) {
+    const { schoolId, temporaryPassword } = await withTransaction(async (connection) => {
+      const repo = platformRepository.withConnection(connection);
+      let id;
+      try {
+        id = await repo.insertSchool({ name, slug, plan, timezone });
+      } catch (err) {
+        if (err.code === 'ER_DUP_ENTRY') throw AppError.conflict('SLUG_TAKEN', `Ya existe un colegio con el código "${slug}"`);
+        throw err;
+      }
+      await repo.insertActiveYear(id, year);
+      const account = await asPlatform(id, () => createAccount({ role: 'ADMIN', ...admin }, adminUsersRepository.withConnection(connection)));
+      await repo.audit(actor.id, 'SCHOOL_CREATED', id, { slug, plan, adminEmail: admin.email });
+      return { schoolId: id, temporaryPassword: account.temporaryPassword };
+    });
+    return { school: await platformRepository.findSchool(schoolId), admin: { email: admin.email, temporaryPassword } };
+  },
+
+  async updateSchool(actor, id, changes) {
+    const school = await loadSchool(id);
+    await platformRepository.updateSchool(id, changes);
+    forgetSchoolPlan(id);
+    const details = Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, { from: school[key], to: value }]));
+    await platformRepository.audit(actor.id, 'SCHOOL_UPDATED', id, details);
+    return platformRepository.findSchool(id);
+  },
+
+  async listSchoolAdmins(id) {
+    await loadSchool(id);
+    return platformRepository.listSchoolAdmins(id);
+  },
+
+  async resetSchoolAdmin(actor, id, userId) {
+    await loadSchool(id);
+    const admins = await platformRepository.listSchoolAdmins(id);
+    const admin = admins.find((item) => item.id === userId);
+    if (!admin) throw AppError.notFound('Administrador no encontrado en este colegio');
+    const result = await asPlatform(id, () => adminUsersService.resetPassword(userId));
+    await platformRepository.audit(actor.id, 'SCHOOL_ADMIN_RESET', id, { userId, email: admin.email });
+    return { email: admin.email, temporaryPassword: result.temporaryPassword };
+  },
+
+  listAdmins: () => platformRepository.listAdmins(),
+
+  async createAdmin(actor, { firstName, lastName, email }) {
+    const temporaryPassword = generateTemporaryPassword(12);
+    let id;
+    try {
+      id = await platformRepository.insertAdmin({ email, firstName, lastName, passwordHash: await hashPassword(temporaryPassword), createdBy: actor.id });
+    } catch (err) {
+      if (err.code === 'ER_DUP_ENTRY') throw AppError.conflict('EMAIL_TAKEN', 'Ya existe un super admin con ese correo');
+      throw err;
+    }
+    await platformRepository.audit(actor.id, 'PLATFORM_ADMIN_CREATED', null, { email });
+    return { admin: await platformRepository.findAdmin(id), temporaryPassword };
+  },
+};

@@ -1,0 +1,62 @@
+import { Router } from 'express';
+import { platformLoginLimiter } from '../../core/middleware/rateLimit.js';
+import { validate } from '../../core/middleware/validate.js';
+import { authenticatePlatform, PLATFORM_COOKIE, platformAuth, platformCookieOptions } from './platform.auth.js';
+import { createAdminBody, createSchoolBody, idParams, loginBody, schoolAdminParams, updateSchoolBody } from './platform.schemas.js';
+import { platformService } from './platform.service.js';
+
+export const platformRouter = Router();
+
+platformRouter.post('/platform/auth/login', platformLoginLimiter, validate({ body: loginBody }), async (req, res) => {
+  const { refreshToken, maxAge, session } = await platformAuth.login(req.valid.body, { ip: req.ip, userAgent: req.headers['user-agent'] });
+  res.cookie(PLATFORM_COOKIE, refreshToken, { ...platformCookieOptions, maxAge });
+  res.json({ data: session });
+});
+
+platformRouter.post('/platform/auth/refresh', async (req, res) => {
+  try {
+    res.json({ data: await platformAuth.refresh(req.cookies[PLATFORM_COOKIE]) });
+  } catch (err) {
+    res.clearCookie(PLATFORM_COOKIE, platformCookieOptions);
+    throw err;
+  }
+});
+
+platformRouter.post('/platform/auth/logout', async (req, res) => {
+  await platformAuth.logout(req.cookies[PLATFORM_COOKIE]);
+  res.clearCookie(PLATFORM_COOKIE, platformCookieOptions);
+  res.status(204).end();
+});
+
+const panel = Router();
+panel.use(authenticatePlatform);
+
+panel.get('/schools', async (req, res) => {
+  res.json({ data: await platformService.listSchools() });
+});
+
+panel.post('/schools', validate({ body: createSchoolBody }), async (req, res) => {
+  res.status(201).json({ data: await platformService.createSchool(req.platformAdmin, req.valid.body) });
+});
+
+panel.patch('/schools/:id', validate({ params: idParams, body: updateSchoolBody }), async (req, res) => {
+  res.json({ data: await platformService.updateSchool(req.platformAdmin, req.valid.params.id, req.valid.body) });
+});
+
+panel.get('/schools/:id/admins', validate({ params: idParams }), async (req, res) => {
+  res.json({ data: await platformService.listSchoolAdmins(req.valid.params.id) });
+});
+
+panel.post('/schools/:id/admins/:userId/reset-password', validate({ params: schoolAdminParams }), async (req, res) => {
+  res.json({ data: await platformService.resetSchoolAdmin(req.platformAdmin, req.valid.params.id, req.valid.params.userId) });
+});
+
+panel.get('/admins', async (req, res) => {
+  res.json({ data: await platformService.listAdmins() });
+});
+
+panel.post('/admins', validate({ body: createAdminBody }), async (req, res) => {
+  res.status(201).json({ data: await platformService.createAdmin(req.platformAdmin, req.valid.body) });
+});
+
+platformRouter.use('/platform', panel);

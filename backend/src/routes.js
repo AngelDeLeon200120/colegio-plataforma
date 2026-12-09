@@ -18,6 +18,7 @@ import { staffChatRouter } from './modules/staffchat/staffchat.routes.js';
 import { feedRouter } from './modules/feed/feed.routes.js';
 import { meetingsRouter } from './modules/meetings/meetings.routes.js';
 import { messagesRouter } from './modules/messages/messages.routes.js';
+import { platformRouter } from './modules/platform/platform.routes.js';
 import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { reportCardRouter } from './modules/reportcard/reportcard.routes.js';
 import { submissionsRouter } from './modules/submissions/submissions.routes.js';
@@ -28,6 +29,8 @@ export const apiRouter = Router();
 apiRouter.use(healthRouter);
 apiRouter.use(publicAuthRouter);
 apiRouter.use(publicFilesRouter);
+
+apiRouter.use(platformRouter);
 
 // Todo lo que sigue requiere JWT y corre dentro del contexto del colegio
 apiRouter.use(authenticate);

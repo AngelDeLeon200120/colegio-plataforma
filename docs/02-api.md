@@ -342,6 +342,25 @@ No crea notificaciones (el contador del menú basta). Eventos: `staffchat:new` `
 Montos en centavos enteros en el servidor; los cargos se bloquean (`FOR UPDATE`) al aplicar un pago.
 El recibo se imprime (o guarda como PDF) desde el navegador. Pendiente: reporte de morosidad por antigüedad.
 
+### 2.9b Panel de la plataforma (super admin)
+
+Cuentas de los dueños de la plataforma (`platform_admins`, migración 016), separadas de los usuarios de los colegios. Su JWT usa la audiencia `platform`, así que no sirve en la API de los colegios y un token de colegio no sirve aquí. La cookie de sesión es `prt` (path `/api/v1/platform/auth`, 12 horas, sin rotación). El login tiene su propio límite: 10 intentos fallidos cada 15 minutos.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/platform/auth/login` | `{ email, password }` → `{ accessToken, admin }` y cookie `prt` |
+| POST | `/platform/auth/refresh` | Con la cookie → `{ accessToken, admin }` |
+| POST | `/platform/auth/logout` | Revoca la sesión y borra la cookie (204) |
+| GET | `/platform/schools` | Colegios con plan, estado y cantidad de administradores, docentes y estudiantes |
+| POST | `/platform/schools` | `{ name, slug, plan, timezone?, year: { name, startsOn, endsOn }, admin: { firstName, lastName, email } }` → crea el colegio activo, su ciclo lectivo activo y su primer administrador; devuelve `{ school, admin: { email, temporaryPassword } }`. `409 SLUG_TAKEN` si el código ya existe |
+| PATCH | `/platform/schools/:id` | `{ plan?, status? }` (`STANDARD`/`PREMIUM`, `ACTIVE`/`SUSPENDED`). El plan se aplica al momento; suspender bloquea el ingreso y las sesiones abiertas |
+| GET | `/platform/schools/:id/admins` | Administradores del colegio |
+| POST | `/platform/schools/:id/admins/:userId/reset-password` | Contraseña temporal nueva y cierre de sus sesiones → `{ email, temporaryPassword }` |
+| GET | `/platform/admins` | Super admins |
+| POST | `/platform/admins` | `{ firstName, lastName, email }` → `{ admin, temporaryPassword }` |
+
+No hay ruta para borrar colegios: solo se suspenden. Cada acción queda en `platform_audit` (quién, qué colegio, valores antes y después). La primera cuenta se crea con `npm run crear-superadmin` en `backend/`.
+
 ### 2.10 Operación
 
 | Método | Ruta | Roles | Descripción |

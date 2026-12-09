@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { checkServer, useServerStatus } from '@/lib/serverStatus';
-import { preloadErrorAnimation } from './ErrorAnimation';
 import { ErrorScreen } from './ErrorScreen';
 
 function useOnline() {
@@ -23,11 +22,6 @@ export function ServerDownOverlay({ onBack }) {
   const down = useServerStatus((state) => state.down);
   const checking = useServerStatus((state) => state.checking);
   const online = useOnline();
-
-  useEffect(() => {
-    const idle = window.requestIdleCallback ?? ((callback) => setTimeout(callback, 3000));
-    idle(preloadErrorAnimation);
-  }, []);
 
   useEffect(() => {
     window.addEventListener('server:back', onBack);

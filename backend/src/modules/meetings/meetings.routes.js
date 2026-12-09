@@ -21,16 +21,31 @@ const fields = {
   externalUrl: httpsUrl.nullable(),
 };
 
-const createBody = z
+const createFields = {
+  ...fields,
+  description: fields.description.optional(),
+  durationMinutes: fields.durationMinutes.default(45),
+  provider: fields.provider.default('JITSI'),
+  externalUrl: fields.externalUrl.optional(),
+};
+
+const requireLink = (value, ctx) => {
+  if (value.provider === 'EXTERNAL' && !value.externalUrl) ctx.addIssue({ code: 'custom', path: ['externalUrl'], message: 'Pega el enlace de la reunión' });
+};
+
+const createBody = z.object(createFields).superRefine(requireLink);
+
+const audienceBody = z
   .object({
-    ...fields,
-    description: fields.description.optional(),
-    durationMinutes: fields.durationMinutes.default(45),
-    provider: fields.provider.default('JITSI'),
-    externalUrl: fields.externalUrl.optional(),
+    ...createFields,
+    audience: z.enum(['STUDENTS', 'TEACHERS']),
+    gradeLevelId: id.nullable().optional(),
+    sectionId: id.nullable().optional(),
   })
+  .superRefine(requireLink)
   .superRefine((value, ctx) => {
-    if (value.provider === 'EXTERNAL' && !value.externalUrl) ctx.addIssue({ code: 'custom', path: ['externalUrl'], message: 'Pega el enlace de la reunión' });
+    if (value.audience === 'STUDENTS' && !value.gradeLevelId && !value.sectionId)
+      ctx.addIssue({ code: 'custom', path: ['gradeLevelId'], message: 'Elige el grado' });
   });
 const updateBody = z.object(Object.fromEntries(Object.entries(fields).map(([key, schema]) => [key, schema.optional()])));
 
@@ -55,6 +70,10 @@ meetingsRouter.get('/meetings/by-code/:code', validate({ params: z.object({ code
 
 meetingsRouter.post('/courses/:courseId/meetings', staff, validate({ params: z.object({ courseId: id }), body: createBody }), async (req, res) => {
   res.status(201).json({ data: await meetingsService.create(req.user, req.valid.params.courseId, req.valid.body) });
+});
+
+meetingsRouter.post('/meetings', authorize('ADMIN'), validate({ body: audienceBody }), async (req, res) => {
+  res.status(201).json({ data: await meetingsService.createForAudience(req.user, req.valid.body) });
 });
 
 meetingsRouter.patch('/meetings/:meetingId', staff, validate({ params: z.object({ meetingId: id }), body: updateBody }), async (req, res) => {

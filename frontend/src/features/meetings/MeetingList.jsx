@@ -161,7 +161,7 @@ function MeetingRow({ meeting, focused, onEdit }) {
             role="menuitem"
             className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
             onClick={() => {
-              if (window.confirm(`¿Cancelar «${meeting.title}»? Se avisará a la clase.`)) cancel.mutate(meeting.id);
+              if (window.confirm(`¿Cancelar «${meeting.title}»? Se avisará ${meeting.course.id ? 'a la clase' : 'a los invitados'}.`)) cancel.mutate(meeting.id);
             }}
           >
             <Ban className="size-4" /> Cancelar reunión

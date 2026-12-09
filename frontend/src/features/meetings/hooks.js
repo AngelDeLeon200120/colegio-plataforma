@@ -7,6 +7,7 @@ export const meetingsApi = {
   list: ({ courseId } = {}) => api(`/meetings${courseId ? `?courseId=${courseId}` : ''}`),
   byCode: (code) => api(`/meetings/by-code/${encodeURIComponent(code)}`),
   create: (courseId, body) => api(`/courses/${courseId}/meetings`, { method: 'POST', body }),
+  createForAudience: (body) => api('/meetings', { method: 'POST', body }),
   update: (meetingId, body) => api(`/meetings/${meetingId}`, { method: 'PATCH', body }),
   cancel: (meetingId) => api(`/meetings/${meetingId}/cancel`, { method: 'POST' }),
 };
@@ -42,6 +43,7 @@ function useMeetingMutation(mutationFn) {
 }
 
 export const useCreateMeeting = () => useMeetingMutation(({ courseId, ...body }) => meetingsApi.create(courseId, body));
+export const useCreateMeetingForAudience = () => useMeetingMutation(meetingsApi.createForAudience);
 export const useUpdateMeeting = () => useMeetingMutation(({ meetingId, ...body }) => meetingsApi.update(meetingId, body));
 export const useCancelMeeting = () => useMeetingMutation(meetingsApi.cancel);
 export const useFindByCode = () => useMutation({ mutationFn: meetingsApi.byCode });

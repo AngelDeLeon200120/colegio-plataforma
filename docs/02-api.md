@@ -270,9 +270,10 @@ Una publicación nueva crea una notificación `POST` para toda la comunidad acti
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
-| GET | `/meetings?courseId=&from=&to=` | todos | Reuniones de las clases que ve la persona → `{ meetings[] (con code, joinUrl, canManage), canSchedule }` |
+| GET | `/meetings?courseId=&from=&to=` | todos | Reuniones de las clases que ve la persona y las generales a las que está invitada (`audience`: `COURSE`, `STUDENTS`, `TEACHERS`) → `{ meetings[] (con code, joinUrl, canManage), canSchedule }` |
 | GET | `/meetings/by-code/:code` | todos | Busca por código en todo el colegio: quien tiene el código puede unirse aunque no sea de sus clases (`404` si no existe). Nunca cruza a otro colegio |
 | POST | `/courses/:id/meetings` | T*, A | `{ title, startsAt, durationMinutes?, provider: JITSI | EXTERNAL, externalUrl?, description? }`. Genera un **código único por reunión** (`MAT-3ROB-K7Q2X9`) |
+| POST | `/meetings` | A | Reunión general: `{ audience: STUDENTS | TEACHERS, gradeLevelId?, sectionId?, title, startsAt, … }`. Alumnos: grado obligatorio (sin sección = todas las secciones del ciclo activo) y avisa también a sus familias. Maestros: los que dan clase o son guías en el grado o la sección; sin grado, todos los maestros. Código `ALU-3ROB-…` o `MAE-3RO-…`. Para y grado no se cambian después |
 | PATCH | `/meetings/:id` | T*, A | Edita (no si está cancelada) |
 | POST | `/meetings/:id/cancel` | T*, A | Cancela y avisa |
 
@@ -483,7 +484,7 @@ validación, auditoría y códigos de error en un solo lugar. El socket solo emp
 | Reporte escrito (2.º del ciclo) | `POST /conduct/reports` | Familia del estudiante | `CONDUCT_WRITTEN` | HIGH |
 | Llega a 3 reportes (6, 9...) | `POST /conduct/reports` | Familia; administración y docente guía | `CONDUCT_FOLLOWUP` | HIGH |
 | Citación con fecha | `PATCH /conduct/followups/:id` | Familia del estudiante | `CONDUCT_FOLLOWUP` | HIGH |
-| Reunión programada, cambiada o cancelada | `/courses/:id/meetings`, `/meetings/:id…` | Estudiantes y familias de la clase | `MEETING` | NORMAL (HIGH si se cancela) |
+| Reunión programada, cambiada o cancelada | `/courses/:id/meetings`, `/meetings`, `/meetings/:id…` | Estudiantes y familias de la clase; en las generales, los alumnos del grado o la sección y sus familias, o los maestros elegidos | `MEETING` | NORMAL (HIGH si se cancela) |
 
 `dedupe_key` por regla, para que reintentar un job no duplique:
 `{overdue|correction|missed}:{submissionId}:{n.º de aviso}`, `dueSoon:{submissionId}:{dueAt}`,

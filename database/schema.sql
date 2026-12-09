@@ -869,7 +869,10 @@ CREATE TABLE IF NOT EXISTS grade_score_changes (
 CREATE TABLE IF NOT EXISTS meetings (
   id                BIGINT UNSIGNED   NOT NULL AUTO_INCREMENT,
   school_id         BIGINT UNSIGNED   NOT NULL,
-  course_id         BIGINT UNSIGNED   NOT NULL,
+  audience          ENUM('COURSE','STUDENTS','TEACHERS') NOT NULL DEFAULT 'COURSE' COMMENT 'A quién va: una clase, alumnos o maestros',
+  course_id         BIGINT UNSIGNED   NULL COMMENT 'Solo reuniones de una clase',
+  grade_level_id    BIGINT UNSIGNED   NULL COMMENT 'Alumnos o maestros de este grado',
+  section_id        BIGINT UNSIGNED   NULL COMMENT 'Solo esta sección del grado',
   title             VARCHAR(150)      NOT NULL,
   description       VARCHAR(1000)     NULL,
   starts_at         DATETIME          NOT NULL COMMENT 'UTC',
@@ -886,10 +889,18 @@ CREATE TABLE IF NOT EXISTS meetings (
   UNIQUE KEY uq_meetings_code   (school_id, code),
   KEY        ix_meetings_course (school_id, course_id, starts_at),
   KEY        ix_meetings_time   (school_id, starts_at),
+  KEY        ix_meetings_audience (school_id, audience, starts_at),
+  CONSTRAINT ck_meetings_audience CHECK (
+       (audience = 'COURSE'   AND course_id IS NOT NULL AND grade_level_id IS NULL AND section_id IS NULL)
+    OR (audience = 'STUDENTS' AND course_id IS NULL AND grade_level_id IS NOT NULL)
+    OR (audience = 'TEACHERS' AND course_id IS NULL AND (section_id IS NULL OR grade_level_id IS NOT NULL))
+  ),
   CONSTRAINT ck_meetings_duration CHECK (duration_minutes BETWEEN 5 AND 600),
   CONSTRAINT ck_meetings_url CHECK ((provider = 'EXTERNAL') = (external_url IS NOT NULL)),
   CONSTRAINT fk_meetings_course FOREIGN KEY (school_id, course_id) REFERENCES courses (school_id, id),
-  CONSTRAINT fk_meetings_author FOREIGN KEY (school_id, created_by) REFERENCES users (school_id, id)
+  CONSTRAINT fk_meetings_author FOREIGN KEY (school_id, created_by) REFERENCES users (school_id, id),
+  CONSTRAINT fk_meetings_grade   FOREIGN KEY (school_id, grade_level_id) REFERENCES grade_levels (school_id, id),
+  CONSTRAINT fk_meetings_section FOREIGN KEY (school_id, section_id) REFERENCES sections (school_id, id)
 ) ENGINE=InnoDB;
 
 -- -----------------------------------------------------------------------------

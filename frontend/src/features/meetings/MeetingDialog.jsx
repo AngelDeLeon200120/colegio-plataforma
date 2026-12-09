@@ -3,10 +3,68 @@ import { AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
+import { useAcademicStructure } from '@/features/admin/hooks';
+import { useAuthStore } from '@/features/auth/store';
 import { toLocalInput } from '@/features/calendar/model';
-import { useCreateMeeting, useUpdateMeeting } from './hooks';
+import { cn } from '@/lib/cn';
+import { useCreateMeeting, useCreateMeetingForAudience, useUpdateMeeting } from './hooks';
 
 const DURATIONS = [15, 30, 45, 60, 90, 120];
+
+const TARGETS = [
+  { id: 'COURSE', label: 'Una clase' },
+  { id: 'TEACHERS', label: 'Maestros' },
+  { id: 'STUDENTS', label: 'Alumnos' },
+];
+
+const DESCRIPTIONS = {
+  COURSE: 'Se genera un código único para esta clase y se avisa a estudiantes y familias.',
+  TEACHERS: 'Se genera un código único y se avisa a los maestros que dan clase en el grado o la sección elegidos.',
+  STUDENTS: 'Se genera un código único y se avisa a los alumnos del grado o la sección elegidos y a sus familias.',
+};
+
+function AudienceFields({ target, gradeId, setGradeId, sectionId, setSectionId }) {
+  const { data: structure, isLoading } = useAcademicStructure();
+  const grades = structure?.gradeLevels ?? [];
+  const sections = (structure?.sections ?? []).filter((section) => String(section.gradeLevelId) === gradeId);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Grado">
+        {(id) => (
+          <select
+            id={id}
+            value={gradeId}
+            onChange={(e) => {
+              setGradeId(e.target.value);
+              setSectionId('');
+            }}
+            disabled={isLoading}
+            className={inputClass}
+          >
+            <option value="">{target === 'TEACHERS' ? 'Todos los maestros' : 'Elige el grado'}</option>
+            {grades.map((grade) => (
+              <option key={grade.id} value={grade.id}>
+                {grade.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Sección">
+        {(id) => (
+          <select id={id} value={sectionId} onChange={(e) => setSectionId(e.target.value)} disabled={!gradeId} className={inputClass}>
+            <option value="">Todas las secciones</option>
+            {sections.map((section) => (
+              <option key={section.id} value={section.id}>
+                {section.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </div>
+  );
+}
 
 function nextHalfHour() {
   const date = new Date(Date.now() + 30 * 60_000);
@@ -17,6 +75,11 @@ function nextHalfHour() {
 /** Programar o editar una reunión de una clase. El código lo genera el servidor (uno distinto por reunión). */
 export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSaved }) {
   const editing = Boolean(meeting);
+  const isAdmin = useAuthStore((state) => state.user?.role) === 'ADMIN';
+  const chooseTarget = isAdmin && !editing;
+  const [target, setTarget] = useState(meeting?.audience ?? (chooseTarget && !courses.length && !defaultCourseId ? 'TEACHERS' : 'COURSE'));
+  const [gradeId, setGradeId] = useState('');
+  const [sectionId, setSectionId] = useState('');
   const [courseId, setCourseId] = useState(String(meeting?.course.id ?? defaultCourseId ?? courses[0]?.id ?? ''));
   const [title, setTitle] = useState(meeting?.title ?? '');
   const [startsAt, setStartsAt] = useState(toLocalInput(meeting ? new Date(meeting.startsAt) : nextHalfHour()));
@@ -26,13 +89,16 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
   const [description, setDescription] = useState(meeting?.description ?? '');
   const [showProblems, setShowProblems] = useState(false);
   const create = useCreateMeeting();
+  const createForAudience = useCreateMeetingForAudience();
   const update = useUpdateMeeting();
-  const mutation = editing ? update : create;
+  const general = target !== 'COURSE';
+  const mutation = editing ? update : general ? createForAudience : create;
   const effectiveCourseId = courseId || String(courses[0]?.id ?? '');
 
   const start = new Date(startsAt);
   const problems = [
-    !effectiveCourseId && 'Elige la clase.',
+    !editing && !general && !effectiveCourseId && 'Elige la clase.',
+    !editing && target === 'STUDENTS' && !gradeId && 'Elige el grado.',
     title.trim().length < 3 && 'El título debe tener al menos 3 caracteres.',
     Number.isNaN(start.getTime()) && 'Indica la fecha y hora.',
     provider === 'EXTERNAL' && !/^https:\/\/\S+$/.test(externalUrl.trim()) && 'Pega un enlace que empiece con https://',
@@ -48,7 +114,12 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
       provider,
       externalUrl: provider === 'EXTERNAL' ? externalUrl.trim() : null,
     };
-    mutation.mutate(editing ? { meetingId: meeting.id, ...body } : { courseId: Number(effectiveCourseId), ...body }, {
+    const variables = editing
+      ? { meetingId: meeting.id, ...body }
+      : general
+        ? { ...body, audience: target, gradeLevelId: gradeId ? Number(gradeId) : null, sectionId: sectionId ? Number(sectionId) : null }
+        : { courseId: Number(effectiveCourseId), ...body };
+    mutation.mutate(variables, {
       onSuccess: (saved) => (onSaved ? onSaved(saved) : onClose()),
     });
   };
@@ -58,11 +129,7 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
       open
       onClose={onClose}
       title={editing ? 'Editar reunión' : 'Programar reunión virtual'}
-      description={
-        editing
-          ? `Código ${meeting.code} · se avisará a la clase del cambio.`
-          : 'Se genera un código único para esta clase y se avisa a estudiantes y familias.'
-      }
+      description={editing ? `Código ${meeting.code} · se avisará ${general ? 'a los invitados' : 'a la clase'} del cambio.` : DESCRIPTIONS[target]}
       // Ancha y en dos columnas: cabe entera en la pantalla de una laptop, sin barra de desplazamiento
       className="max-w-2xl"
       footer={
@@ -83,18 +150,48 @@ export function MeetingDialog({ meeting, courses, defaultCourseId, onClose, onSa
     >
       <form onSubmit={(event) => event.preventDefault()} className="space-y-3">
         <FormError error={mutation.error} />
+        {chooseTarget && (
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium text-zinc-700">Para</legend>
+            <div role="radiogroup" className="flex flex-wrap gap-1.5">
+              {TARGETS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={target === option.id}
+                  onClick={() => setTarget(option.id)}
+                  disabled={option.id === 'COURSE' && !courses.length}
+                  className={cn(
+                    'rounded-full border px-4 py-1.5 text-sm font-medium disabled:opacity-40',
+                    target === option.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-zinc-300 text-zinc-700 hover:bg-zinc-100',
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {chooseTarget && general && (
+          <AudienceFields target={target} gradeId={gradeId} setGradeId={setGradeId} sectionId={sectionId} setSectionId={setSectionId} />
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Clase">
-            {(id) => (
-              <select id={id} value={effectiveCourseId} onChange={(e) => setCourseId(e.target.value)} disabled={editing} className={inputClass}>
-                {courses.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {course.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          {general ? (
+            editing && <Field label="Para">{(id) => <input id={id} value={meeting.course.name} disabled className={inputClass} />}</Field>
+          ) : (
+            <Field label="Clase">
+              {(id) => (
+                <select id={id} value={effectiveCourseId} onChange={(e) => setCourseId(e.target.value)} disabled={editing} className={inputClass}>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
           <Field label="Título">
             {(id) => (
               <input

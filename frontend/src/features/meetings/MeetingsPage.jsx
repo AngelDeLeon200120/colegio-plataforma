@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { AlertTriangle, ExternalLink, KeyRound, Plus, Video, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useAuthStore } from '@/features/auth/store';
 import { useMyCourses } from '@/features/gradebook/hooks';
 import { cn } from '@/lib/cn';
 import { useFindByCode, useMeetings, useMeetingsLive } from './hooks';
@@ -119,13 +120,17 @@ export function MeetingsPage() {
   const { data, isLoading, isError, error } = useMeetings();
   useMeetingsLive();
   const canSchedule = Boolean(data?.canSchedule);
+  const isAdmin = useAuthStore((state) => state.user?.role) === 'ADMIN';
   const { data: courses = [], isSuccess: coursesLoaded } = useMyCourses({ enabled: canSchedule });
   // Un docente sin cursos no tiene a qué clase programarle: se le explica en lugar de dejar el botón apagado sin razón
-  const noCourses = canSchedule && coursesLoaded && courses.length === 0;
+  const noCourses = canSchedule && !isAdmin && coursesLoaded && courses.length === 0;
 
   const all = data?.meetings ?? [];
-  const classes = [...new Map(all.map((meeting) => [meeting.course.id, meeting.course])).values()];
-  const filtered = all.filter((meeting) => !courseFilter || String(meeting.course.id) === courseFilter);
+  const classKey = (meeting) => (meeting.course.id ? String(meeting.course.id) : 'general');
+  const classes = [
+    ...new Map(all.map((meeting) => [classKey(meeting), { id: classKey(meeting), name: meeting.course.id ? meeting.course.name : 'Reuniones generales' }])).values(),
+  ];
+  const filtered = all.filter((meeting) => !courseFilter || classKey(meeting) === courseFilter);
   const upcoming = filtered.filter((meeting) => ['live', 'upcoming'].includes(meetingPhase(meeting)) || (meetingPhase(meeting) === 'cancelled' && new Date(meeting.endsAt) > new Date()));
   const past = filtered.filter((meeting) => !upcoming.includes(meeting)).reverse();
   const shown = tab === 'upcoming' ? upcoming : past;
@@ -142,7 +147,7 @@ export function MeetingsPage() {
         <div className="flex flex-wrap items-start gap-2">
           <JoinByCode />
           {canSchedule && (
-            <Button variant="primary" onClick={() => setDialog({ meeting: null })} disabled={!courses.length}>
+            <Button variant="primary" onClick={() => setDialog({ meeting: null })} disabled={!courses.length && !isAdmin}>
               <Plus className="size-4" /> Programar
             </Button>
           )}

@@ -313,7 +313,9 @@ function EntryDetails({ entry, canManage, onEdit, onClose }) {
         )}
         {entry.kind === 'meeting' && (
           <>
-            <p>Docente: {source.course.teacher}</p>
+            <p>
+              {source.course.id ? 'Docente' : 'Organiza'}: {source.course.teacher}
+            </p>
             <div className="flex items-center gap-2 rounded-lg bg-violet-50 px-3 py-2">
               <span className="text-xs text-violet-700">Código</span>
               <code className="flex-1 font-mono text-base font-semibold tracking-wider text-violet-900">{source.code}</code>

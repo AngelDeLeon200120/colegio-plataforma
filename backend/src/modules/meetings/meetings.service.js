@@ -22,9 +22,16 @@ const slugPart = (text, length) =>
     .slice(0, length);
 
 /** "MAT-3B-K7Q2X9": materia y sección para reconocerlo + parte aleatoria para que nadie lo adivine. */
-async function generateCode(repo, course) {
+function coursePrefix(course) {
   const [sectionName] = course.name.split(' · ');
-  const prefix = `${slugPart(course.subject, 3) || 'CLS'}-${slugPart(sectionName, 4) || 'SEC'}`;
+  return `${slugPart(course.subject, 3) || 'CLS'}-${slugPart(sectionName, 4) || 'SEC'}`;
+}
+
+function audiencePrefix(audience, place) {
+  return `${audience === 'TEACHERS' ? 'MAE' : 'ALU'}-${(place && slugPart(place, 4)) || 'TODO'}`;
+}
+
+async function generateCode(repo, prefix) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const code = `${prefix}-${randomChunk(6)}`;
     if (!(await repo.codeExists(code))) return code;
@@ -53,6 +60,24 @@ async function loadCourseForStaff(user, courseId) {
   return course;
 }
 
+async function resolveScope(audience, gradeLevelId, sectionId) {
+  if (sectionId) {
+    const section = await meetingsRepository.findActiveSection(sectionId);
+    if (!section || (gradeLevelId && section.grade_level_id !== gradeLevelId)) {
+      throw AppError.validation([{ field: 'sectionId', issue: 'La sección no es de ese grado o no está en el ciclo actual' }]);
+    }
+    const grade = await meetingsRepository.findGradeLevel(section.grade_level_id);
+    return { gradeLevelId: section.grade_level_id, sectionId, place: `${grade.short_name}${section.name}` };
+  }
+  if (!gradeLevelId) {
+    if (audience === 'STUDENTS') throw AppError.validation([{ field: 'gradeLevelId', issue: 'Elige el grado' }]);
+    return { gradeLevelId: null, sectionId: null, place: null };
+  }
+  const grade = await meetingsRepository.findGradeLevel(gradeLevelId);
+  if (!grade) throw AppError.validation([{ field: 'gradeLevelId', issue: 'Grado no encontrado' }]);
+  return { gradeLevelId, sectionId: null, place: grade.short_name };
+}
+
 async function loadManaged(user, meetingId) {
   const meeting = await meetingsRepository.findVisible(user, meetingId);
   if (!meeting) throw AppError.notFound('Reunión no encontrada');
@@ -60,11 +85,20 @@ async function loadManaged(user, meetingId) {
   return meeting;
 }
 
-/** Avisa a estudiantes y familias de la sección (y refresca las listas abiertas). */
-async function notifyCourse(connection, afterCommit, { meeting, user, kind }) {
-  const repo = activitiesRepository.withConnection(connection);
-  const studentIds = await repo.findStudentUserIds(meeting.course.id);
-  const guardians = await repo.findGuardiansOfCourse(meeting.course.id);
+async function findRecipients(connection, meeting) {
+  if (meeting.audience === 'COURSE') {
+    const repo = activitiesRepository.withConnection(connection);
+    return { userIds: await repo.findStudentUserIds(meeting.course.id), guardians: await repo.findGuardiansOfCourse(meeting.course.id) };
+  }
+  const repo = meetingsRepository.withConnection(connection);
+  const scope = { gradeLevelId: meeting.gradeLevelId, sectionId: meeting.sectionId };
+  if (meeting.audience === 'TEACHERS') return { userIds: await repo.findScopeTeacherIds(scope), guardians: [] };
+  return { userIds: await repo.findScopeStudentUserIds(scope), guardians: await repo.findScopeGuardians(scope) };
+}
+
+/** Avisa a quienes van a la reunión: la clase y sus familias, o los alumnos o maestros elegidos (y refresca las listas abiertas). */
+async function notifyMeeting(connection, afterCommit, { meeting, user, kind }) {
+  const { userIds: studentIds, guardians } = await findRecipients(connection, meeting);
   const timezone = await academicRepository.findSchoolTimezone();
   const when = formatLocalDateTime(meeting.startsAt, timezone);
   const verb = { created: 'Nueva reunión', updated: 'Reunión actualizada', cancelled: 'Reunión cancelada' }[kind];
@@ -96,7 +130,7 @@ async function notifyCourse(connection, afterCommit, { meeting, user, kind }) {
   const audience = [...new Set([user.id, meeting.teacherId, ...studentIds, ...guardians.map((guardian) => guardian.guardianId)])];
   afterCommit(() => {
     notificationsService.publish(notifications);
-    emitToUsers(audience, 'meeting:changed', { meetingId: meeting.id, kind });
+    emitToUsers(audience.filter(Boolean), 'meeting:changed', { meetingId: meeting.id, kind });
   });
 }
 
@@ -118,10 +152,23 @@ export const meetingsService = {
     const course = await loadCourseForStaff(user, courseId);
     const id = await withTransaction(async (connection, afterCommit) => {
       const repo = meetingsRepository.withConnection(connection);
-      const code = await generateCode(repo, course);
+      const code = await generateCode(repo, coursePrefix(course));
       const meetingId = await repo.insert({ ...input, courseId: course.id, code, createdBy: user.id });
       const meeting = await repo.findVisible(user, meetingId);
-      await notifyCourse(connection, afterCommit, { meeting, user, kind: 'created' });
+      await notifyMeeting(connection, afterCommit, { meeting, user, kind: 'created' });
+      return meetingId;
+    });
+    return present(user, await meetingsRepository.findVisible(user, id), await meetingsRepository.findSchoolSlug());
+  },
+
+  async createForAudience(user, { audience, gradeLevelId, sectionId, ...input }) {
+    const scope = await resolveScope(audience, gradeLevelId ?? null, sectionId ?? null);
+    const id = await withTransaction(async (connection, afterCommit) => {
+      const repo = meetingsRepository.withConnection(connection);
+      const code = await generateCode(repo, audiencePrefix(audience, scope.place));
+      const meetingId = await repo.insert({ ...input, audience, gradeLevelId: scope.gradeLevelId, sectionId: scope.sectionId, code, createdBy: user.id });
+      const meeting = await repo.findVisible(user, meetingId);
+      await notifyMeeting(connection, afterCommit, { meeting, user, kind: 'created' });
       return meetingId;
     });
     return present(user, await meetingsRepository.findVisible(user, id), await meetingsRepository.findSchoolSlug());
@@ -140,7 +187,7 @@ export const meetingsService = {
       const repo = meetingsRepository.withConnection(connection);
       await repo.update(meetingId, { ...changes, provider, externalUrl });
       const meeting = await repo.findVisible(user, meetingId);
-      await notifyCourse(connection, afterCommit, { meeting, user, kind: 'updated' });
+      await notifyMeeting(connection, afterCommit, { meeting, user, kind: 'updated' });
     });
     return present(user, await meetingsRepository.findVisible(user, meetingId), await meetingsRepository.findSchoolSlug());
   },
@@ -151,7 +198,7 @@ export const meetingsService = {
     await withTransaction(async (connection, afterCommit) => {
       const repo = meetingsRepository.withConnection(connection);
       await repo.setStatus(meetingId, 'CANCELLED');
-      await notifyCourse(connection, afterCommit, { meeting: { ...current, status: 'CANCELLED' }, user, kind: 'cancelled' });
+      await notifyMeeting(connection, afterCommit, { meeting: { ...current, status: 'CANCELLED' }, user, kind: 'cancelled' });
     });
     return present(user, await meetingsRepository.findVisible(user, meetingId), await meetingsRepository.findSchoolSlug());
   },

@@ -110,7 +110,7 @@ Pendiente: crear o cerrar el ciclo lectivo desde la interfaz (hoy se hace en la 
 | GET | `/courses/:id/gradebook/history?gradeItemId=&studentId=` | T* | `{ history[] }` de mejoras de una celda (antes → después, motivo, quién y cuándo) |
 | PATCH | `/grade-items/:id` `{ isPublished }` | T* | Hace visible (u oculta) la columna para S/P. Pendiente: notificar al publicar |
 | GET | `/me/courses` | T, A | Cursos del ciclo activo (docente: los asignados) con número de estudiantes, la unidad activa (`activeUnit`) y el nombre del docente (`teacherName`) |
-| GET | `/courses/:id/gradebook/template?unitId=&format=xlsx\|csv` | T* | Plantilla con códigos de alumno, columnas y fila oculta de metadatos (`courseId`, `unitId`, `itemIds`) |
+| GET | `/courses/:id/gradebook/template?unitId=&format=xlsx\|csv\|docx` | T* | Plantilla con códigos de alumno, columnas y fila oculta de metadatos (`courseId`, `unitId`, `itemIds`). Con `docx`: tabla en Word para imprimir o anotar a mano, no se puede importar |
 | POST | `/courses/:id/gradebook/imports` | T* | `multipart` (`file`, `unitId`) → **fase 1: valida, no escribe** |
 | GET | `/grade-imports/:id` | T* | Resumen y errores por fila |
 | POST | `/grade-imports/:id/apply` | T* | **Fase 2**: escribe en una transacción |

@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { buildDocx } from './template.docx.js';
 
 // Cada columna de nota lleva su id en el encabezado: "Examen (/100) [#12]".
 // Así el archivo se puede validar contra el curso y la unidad correctos,
@@ -88,6 +89,13 @@ function buildCsv(sheet) {
 
 export async function buildTemplate(sheet, format) {
   const baseName = `notas-${slug(sheet.course.name)}-${slug(sheet.unit.name)}`;
+  if (format === 'docx') {
+    return {
+      buffer: await buildDocx(sheet),
+      fileName: `${baseName}.docx`,
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+  }
   if (format === 'csv') {
     return { buffer: buildCsv(sheet), fileName: `${baseName}.csv`, contentType: 'text/csv; charset=utf-8' };
   }

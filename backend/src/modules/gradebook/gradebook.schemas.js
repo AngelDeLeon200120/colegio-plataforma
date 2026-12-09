@@ -12,7 +12,7 @@ export const sheetQuery = z.object({ unitId: id.optional() });
 
 export const templateQuery = z.object({
   unitId: id,
-  format: z.enum(['xlsx', 'csv']).default('xlsx'),
+  format: z.enum(['xlsx', 'csv', 'docx']).default('xlsx'),
 });
 
 export const importBody = z.object({ unitId: id });

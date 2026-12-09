@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/features/auth/store';
 import { refreshSession } from '@/features/auth/session';
+import { reportNetworkFailure, reportResponse } from '@/lib/serverStatus';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
@@ -33,7 +34,11 @@ async function request(path, { method = 'GET', body, signal, retry = true, accep
       ...(token && { Authorization: `Bearer ${token}` }),
     },
     body: body === undefined || isForm ? body : JSON.stringify(body),
+  }).catch((error) => {
+    if (error?.name !== 'AbortError') reportNetworkFailure();
+    throw error;
   });
+  reportResponse(res);
 
   if (res.status === 401) {
     const code = (await res.clone().json().catch(() => null))?.error?.code;
@@ -84,12 +89,15 @@ export function apiUpload(path, formData, { onProgress, retry = true } = {}) {
         resolve(apiUpload(path, formData, { onProgress, retry: false }));
         return;
       }
+      reportResponse(xhr);
       if (xhr.status === 401 && SESSION_ENDED.has(code)) useAuthStore.getState().clear();
       if (xhr.status >= 200 && xhr.status < 300) resolve(payload?.data);
       else reject(new ApiError(xhr.status, payload?.error));
     };
-    xhr.onerror = () =>
+    xhr.onerror = () => {
+      reportNetworkFailure();
       reject(new ApiError(0, { code: 'NETWORK_ERROR', message: 'Sin conexión. Revisa tu internet e intenta de nuevo.' }));
+    };
 
     xhr.send(formData);
   });

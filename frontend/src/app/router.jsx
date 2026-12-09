@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, useSearchParams } from 'react-router';
+import { NotFoundPage, RouteErrorPage } from '@/components/feedback/ErrorPages';
 import { AppShell } from '@/components/layout/AppShell';
 import { CoursePage } from '@/features/activities/pages/CoursePage';
 import { CoursesPage } from '@/features/activities/pages/CoursesPage';
@@ -52,11 +53,12 @@ function ActivitiesRedirect() {
 }
 
 export const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/plataforma/login', element: <PlatformLoginPage /> },
-  { path: '/plataforma', element: <PlatformPage /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+  { path: '/plataforma/login', element: <PlatformLoginPage />, errorElement: <RouteErrorPage /> },
+  { path: '/plataforma', element: <PlatformPage />, errorElement: <RouteErrorPage /> },
   {
     element: <RequireAuth />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         path: '/',
@@ -115,7 +117,7 @@ export const router = createBrowserRouter([
               { path: 'admin/finance/:studentId', element: <PremiumOnly><AdminStudentFinancePage /></PremiumOnly> },
             ],
           },
-          { path: '*', element: <p className="p-8 text-sm text-zinc-500">Página no encontrada.</p> },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
     ],

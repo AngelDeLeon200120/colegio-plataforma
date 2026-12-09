@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ServerDownOverlay } from '@/components/feedback/ServerDownOverlay';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -11,6 +12,13 @@ export const queryClient = new QueryClient({
   },
 });
 
+const refreshAll = () => queryClient.invalidateQueries();
+
 export function Providers({ children }) {
-  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+      <ServerDownOverlay onBack={refreshAll} />
+    </QueryClientProvider>
+  );
 }

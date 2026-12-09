@@ -297,6 +297,61 @@ sudo systemctl reload nginx
 sudo tail -n 50 /var/log/nginx/error.log
 ```
 
+### 8.1 Página "plataforma no disponible" en el balanceador
+
+Cuando el equipo de la plataforma está apagado o sin red, el balanceador (192.168.0.10) muestra [`deploy/nginx/caido.html`](deploy/nginx/caido.html) con la animación, en vez del error de Nginx. Es un solo archivo, con la animación y su reproductor adentro: no depende del servidor caído. Cada 15 segundos revisa si la plataforma volvió y, si volvió, se recarga sola.
+
+Si la plataforma abre pero la API no responde, eso lo resuelve la propia aplicación: muestra la misma animación y se recupera sola.
+
+Si cambia la animación (`frontend/src/assets/error-404.json`), se vuelve a armar la página en la computadora de desarrollo:
+
+```powershell
+# Explicación: arma deploy/nginx/caido.html con la animación y el reproductor adentro
+node deploy/scripts/generar-pagina-caida.mjs
+```
+
+Para instalarla, primero se copia el archivo desde la computadora de desarrollo al balanceador. Se cambia `usuario` por la cuenta del balanceador:
+
+```powershell
+# Explicación: copia la página a la carpeta temporal del balanceador
+scp deploy/nginx/caido.html usuario@192.168.0.10:/tmp/caido.html
+```
+
+Después, en el balanceador:
+
+```bash
+# Explicación: crea la carpeta de la página y la deja legible para Nginx
+sudo mkdir -p /var/www/colegio-caido && sudo mv /tmp/caido.html /var/www/colegio-caido/caido.html && sudo chmod 644 /var/www/colegio-caido/caido.html
+```
+
+Luego se agrega esto dentro del bloque `server { … }` del sitio del balanceador, una vez por cada bloque si hay de puerto 80 y de 443:
+
+```nginx
+# Explicación: si la plataforma no responde, Nginx entrega la página con la animación en vez de su error 502/503/504.
+error_page 502 503 504 /caido.html;
+
+# Explicación: la página solo se usa como respuesta de error (internal) y no se guarda en el navegador.
+location = /caido.html {
+    root /var/www/colegio-caido;
+    internal;
+    add_header Cache-Control "no-store" always;
+}
+```
+
+Dentro del `location / { … }` que tiene `proxy_pass`, también se agrega:
+
+```nginx
+# Explicación: si el equipo de la plataforma no contesta en 5 segundos, se da por caído y se muestra la página (sin esto, Nginx espera 60).
+proxy_connect_timeout 5s;
+```
+
+```bash
+# Explicación: revisa la configuración y, si está bien, la aplica sin cortar conexiones
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Los errores que manda la propia API (por ejemplo, un 503 cuando la base de datos no responde) no se cambian por esta página, porque no se activa `proxy_intercept_errors`. Esos los muestra la aplicación.
+
 ---
 
 ## 9. Respaldos

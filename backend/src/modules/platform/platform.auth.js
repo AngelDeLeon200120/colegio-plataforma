@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import { AppError } from '../../core/errors/AppError.js';
-import { getDummyHash, verifyPassword } from '../../core/security/password.js';
+import { getDummyHash, hashPassword, verifyPassword } from '../../core/security/password.js';
 import { platformRepository } from './platform.repository.js';
 
 export const PLATFORM_AUDIENCE = 'platform';
@@ -61,6 +61,17 @@ export const platformAuth = {
       throw AppError.unauthorized('SESSION_REVOKED', 'Tu sesión ya no es válida.');
     }
     return { accessToken: signToken(admin), admin: toSessionAdmin(admin) };
+  },
+
+  async changePassword(admin, refreshToken, { currentPassword, newPassword }) {
+    const stored = await platformRepository.findAdminByEmail(admin.email);
+    if (!stored || !(await verifyPassword(currentPassword, stored.passwordHash))) {
+      throw AppError.unprocessable('WRONG_PASSWORD', 'La contraseña actual no es correcta', [{ field: 'currentPassword', issue: 'Incorrecta' }]);
+    }
+    await platformRepository.setPassword(admin.id, await hashPassword(newPassword));
+    await platformRepository.revokeOtherSessions(admin.id, refreshToken ? sha256(refreshToken) : null);
+    await platformRepository.audit(admin.id, 'PLATFORM_PASSWORD_CHANGED');
+    return { accessToken: signToken(await platformRepository.findAdmin(admin.id)), admin: toSessionAdmin(admin) };
   },
 
   async logout(refreshToken) {

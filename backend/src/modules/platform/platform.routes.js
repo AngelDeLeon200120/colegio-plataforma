@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { platformLoginLimiter } from '../../core/middleware/rateLimit.js';
 import { validate } from '../../core/middleware/validate.js';
 import { authenticatePlatform, PLATFORM_COOKIE, platformAuth, platformCookieOptions } from './platform.auth.js';
-import { createAdminBody, createSchoolBody, idParams, loginBody, schoolAdminParams, updateSchoolBody } from './platform.schemas.js';
+import { changePasswordBody, createAdminBody, createSchoolBody, idParams, loginBody, schoolAdminParams, updateSchoolBody } from './platform.schemas.js';
 import { platformService } from './platform.service.js';
 
 export const platformRouter = Router();
@@ -20,6 +20,10 @@ platformRouter.post('/platform/auth/refresh', async (req, res) => {
     res.clearCookie(PLATFORM_COOKIE, platformCookieOptions);
     throw err;
   }
+});
+
+platformRouter.post('/platform/auth/password', authenticatePlatform, validate({ body: changePasswordBody }), async (req, res) => {
+  res.json({ data: await platformAuth.changePassword(req.platformAdmin, req.cookies[PLATFORM_COOKIE], req.valid.body) });
 });
 
 platformRouter.post('/platform/auth/logout', async (req, res) => {

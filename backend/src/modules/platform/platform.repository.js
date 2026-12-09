@@ -67,6 +67,17 @@ export class PlatformRepository {
     return result.insertId;
   }
 
+  async setPassword(id, passwordHash) {
+    await this.db.execute('UPDATE platform_admins SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [passwordHash, id]);
+  }
+
+  async revokeOtherSessions(adminId, keepTokenHash) {
+    await this.db.execute('UPDATE platform_sessions SET revoked_at = UTC_TIMESTAMP() WHERE admin_id = ? AND token_hash <> ? AND revoked_at IS NULL', [
+      adminId,
+      keepTokenHash ?? '',
+    ]);
+  }
+
   async touchLastLogin(id) {
     await this.db.execute('UPDATE platform_admins SET last_login_at = UTC_TIMESTAMP() WHERE id = ?', [id]);
   }

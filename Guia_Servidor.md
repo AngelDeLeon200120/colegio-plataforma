@@ -222,7 +222,7 @@ La primera cuenta se crea una sola vez en el servidor. El comando pide nombre, c
 sudo -u colegio bash -c 'set -a && . /etc/colegio/api.env && set +a && cd /srv/colegio/current/backend && node scripts/create-platform-admin.js'
 ```
 
-Las demás cuentas se crean desde el panel, en la pestaña "Super admins" (muestra una contraseña temporal una sola vez).
+Las demás cuentas se crean desde el panel, en la pestaña "Super admins" (muestra una contraseña temporal una sola vez). Cada quien cambia su contraseña con el botón "Mi contraseña" de arriba del panel; al hacerlo se cierran sus sesiones en otros equipos.
 
 ```bash
 # Explicación: muestra las últimas acciones hechas desde el panel

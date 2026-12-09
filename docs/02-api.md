@@ -350,6 +350,7 @@ Cuentas de los dueños de la plataforma (`platform_admins`, migración 016), sep
 |---|---|---|
 | POST | `/platform/auth/login` | `{ email, password }` → `{ accessToken, admin }` y cookie `prt` |
 | POST | `/platform/auth/refresh` | Con la cookie → `{ accessToken, admin }` |
+| POST | `/platform/auth/password` | `{ currentPassword, newPassword }` (mínimo 12) con el token del panel → `{ accessToken, admin }`. Mantiene la sesión actual y cierra las demás. `422 WRONG_PASSWORD` si la actual no coincide |
 | POST | `/platform/auth/logout` | Revoca la sesión y borra la cookie (204) |
 | GET | `/platform/schools` | Colegios con plan, estado y cantidad de administradores, docentes y estudiantes |
 | POST | `/platform/schools` | `{ name, slug, plan, timezone?, year: { name, startsOn, endsOn }, admin: { firstName, lastName, email } }` → crea el colegio activo, su ciclo lectivo activo y su primer administrador; devuelve `{ school, admin: { email, temporaryPassword } }`. `409 SLUG_TAKEN` si el código ya existe |

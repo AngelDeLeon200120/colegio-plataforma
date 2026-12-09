@@ -47,6 +47,7 @@ async function platformApi(path, { method = 'GET', body, retry = true } = {}) {
 
 export const platformApiClient = {
   login: (body) => platformApi('/auth/login', { method: 'POST', body }),
+  changePassword: (body) => platformApi('/auth/password', { method: 'POST', body }),
   logout: () => platformApi('/auth/logout', { method: 'POST' }),
   schools: () => platformApi('/schools'),
   createSchool: (body) => platformApi('/schools', { method: 'POST', body }),

@@ -7,11 +7,13 @@ const rl = createInterface({ input: process.stdin, output: process.stdout, termi
 const lines = rl[Symbol.asyncIterator]();
 let hidden = false;
 rl._writeToOutput = (text) => {
-  if (!hidden) rl.output.write(text);
+  if (!hidden) return rl.output.write(text);
+  if (text.startsWith(rl.getPrompt())) rl.output.write(rl.getPrompt());
 };
 
 async function ask(question, { secret = false } = {}) {
-  process.stdout.write(question);
+  rl.setPrompt(question);
+  rl.prompt();
   hidden = secret;
   const { value = '' } = await lines.next();
   hidden = false;

@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn';
 import { platformApiClient } from './api';
 import { CredentialsDialog } from './components/CredentialsDialog';
 import { NewSchoolDialog } from './components/NewSchoolDialog';
+import { PlatformPasswordDialog } from './components/PlatformPasswordDialog';
 import { SchoolAdminsDialog } from './components/SchoolAdminsDialog';
 import { usePlatformStore } from './store';
 import { usePlatformSession } from './usePlatformSession';
@@ -280,6 +281,7 @@ export function PlatformPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('schools');
   const [credentials, setCredentials] = useState(null);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   if (status === 'loading') return <FullScreenLoader />;
   if (status === 'anonymous') return <Navigate to="/plataforma/login" replace />;
@@ -300,6 +302,9 @@ export function PlatformPage() {
             <span className="hidden text-zinc-600 sm:inline">
               {admin?.firstName} {admin?.lastName}
             </span>
+            <Button size="sm" variant="ghost" onClick={() => setChangingPassword(true)}>
+              <KeyRound className="size-4" /> Mi contraseña
+            </Button>
             <Button size="sm" variant="ghost" onClick={logout}>
               <LogOut className="size-4" /> Salir
             </Button>
@@ -326,6 +331,7 @@ export function PlatformPage() {
         </div>
         {tab === 'schools' ? <SchoolsTab onCredentials={setCredentials} /> : <AdminsTab onCredentials={setCredentials} />}
       </main>
+      {changingPassword && <PlatformPasswordDialog onClose={() => setChangingPassword(false)} />}
       {credentials && <CredentialsDialog {...credentials} onClose={() => setCredentials(null)} />}
     </div>
   );

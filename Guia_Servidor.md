@@ -316,7 +316,7 @@ Si cambia la animación (`frontend/src/assets/error-404.json`), se vuelven a arm
 node deploy/scripts/generar-pagina-caida.mjs
 ```
 
-Para instalarla, primero se copia el archivo desde la computadora de desarrollo al balanceador. Se cambia `usuario` por la cuenta del balanceador:
+Si se instala el sitio completo [`deploy/nginx/balanceador.conf`](deploy/nginx/balanceador.conf) (sección 8.2), ese sitio ya trae lo de esta sección y solo falta copiar `caido.html`. Para hacerlo a mano en el sitio anterior, primero se copia el archivo desde la computadora de desarrollo al balanceador. Se cambia `usuario` por la cuenta del balanceador:
 
 ```powershell
 # Explicación: copia la página a la carpeta temporal del balanceador
@@ -357,6 +357,106 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Los errores que manda la propia API (por ejemplo, un 503 cuando la base de datos no responde) no se cambian por esta página, porque no se activa `proxy_intercept_errors`. Esos los muestra la aplicación.
+
+### 8.2 HTTPS en el balanceador
+
+Sin HTTPS, el navegador no permite el *service worker*, y al abrir o recargar la plataforma sin internet sale su propia página de error (el dinosaurio) en vez del robot. El balanceador usa un certificado firmado por la **misma CA propia** del servidor (sección 4): los equipos que ya confían en ella no tienen que instalar nada más.
+
+El certificado se firma en el servidor 192.168.0.9, porque ahí está la llave de la CA y esa llave no sale de ahí. Al balanceador solo llegan su certificado, su llave y la parte pública de la CA.
+
+Mientras no todos los equipos tengan la CA instalada, el puerto 80 sigue sirviendo la plataforma por HTTP. Así nadie se queda sin entrar.
+
+**1. En la computadora de desarrollo**, desde la carpeta del proyecto, se sube el script al servidor:
+
+```powershell
+# Explicación: sube el script que firma el certificado a /tmp del servidor de la plataforma
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy/scripts/certificado-balanceador.sh tecnoedu@192.168.0.9:/tmp/
+```
+
+**2. Se firma el certificado.** El servidor pide la contraseña de sudo de `tecnoedu`:
+
+```powershell
+# Explicación: quita los finales de línea de Windows y firma el certificado para 192.168.0.10 con la CA del servidor
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sed -i 's/\r$//' /tmp/certificado-balanceador.sh && sudo bash /tmp/certificado-balanceador.sh 192.168.0.10"
+```
+
+**3. Se traen los archivos a la computadora**, en una carpeta temporal:
+
+```powershell
+# Explicación: crea una carpeta temporal para los archivos del certificado
+New-Item -ItemType Directory -Force "$env:TEMP\cert-balanceador" | Out-Null
+```
+
+```powershell
+# Explicación: descarga del servidor el certificado, la llave del balanceador y la parte pública de la CA
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" "tecnoedu@192.168.0.9:/tmp/certificado-192.168.0.10/*" "$env:TEMP\cert-balanceador\"
+```
+
+```powershell
+# Explicación: borra la copia del servidor; la llave del balanceador no debe quedarse en /tmp
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -rf /tmp/certificado-192.168.0.10 /tmp/certificado-balanceador.sh"
+```
+
+**4. Se suben al balanceador**, junto con el sitio y la página del robot. Se cambia `usuario` por la cuenta del balanceador:
+
+```powershell
+# Explicación: copia a /tmp del balanceador el certificado, la llave, la CA, el sitio de Nginx y la página del robot
+scp "$env:TEMP\cert-balanceador\balanceador.crt" "$env:TEMP\cert-balanceador\balanceador.key" "$env:TEMP\cert-balanceador\colegio-ca.crt" deploy/nginx/balanceador.conf deploy/nginx/caido.html usuario@192.168.0.10:/tmp/
+```
+
+```powershell
+# Explicación: borra de la computadora la copia de la llave del balanceador
+Remove-Item -Recurse -Force "$env:TEMP\cert-balanceador"
+```
+
+**5. En el balanceador:**
+
+```bash
+# Explicación: guarda una copia del sitio actual por si hay que regresar
+sudo cp /etc/nginx/sites-available/balanceador ~/balanceador.respaldo-$(date +%F-%H%M)
+```
+
+```bash
+# Explicación: instala el certificado y la llave (solo root puede leer la llave) y borra las copias de /tmp
+sudo install -d -m 755 /etc/nginx/ssl/colegio && sudo install -m 644 /tmp/balanceador.crt /etc/nginx/ssl/colegio/balanceador.crt && sudo install -m 600 /tmp/balanceador.key /etc/nginx/ssl/colegio/balanceador.key && rm -f /tmp/balanceador.crt /tmp/balanceador.key
+```
+
+```bash
+# Explicación: deja la CA para descargarla desde http://192.168.0.10/ca.crt y la página del robot para cuando la plataforma no responde
+sudo install -d -m 755 /var/www/colegio-ca /var/www/colegio-caido && sudo install -m 644 /tmp/colegio-ca.crt /var/www/colegio-ca/colegio-ca.crt && sudo install -m 644 /tmp/caido.html /var/www/colegio-caido/caido.html && rm -f /tmp/colegio-ca.crt /tmp/caido.html
+```
+
+```bash
+# Explicación: instala el sitio nuevo sin los finales de línea de Windows
+sed 's/\r$//' /tmp/balanceador.conf | sudo tee /etc/nginx/sites-available/balanceador > /dev/null && rm -f /tmp/balanceador.conf
+```
+
+```bash
+# Explicación: abre el puerto 443 en el firewall (si el firewall está apagado, no cambia nada)
+sudo ufw allow 443/tcp
+```
+
+```bash
+# Explicación: revisa la configuración y, si está bien, la aplica sin cortar conexiones
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Si `nginx -t` marca error, el sitio anterior se recupera con el respaldo del primer comando:
+
+```bash
+# Explicación: regresa al sitio anterior y lo aplica
+sudo cp ~/balanceador.respaldo-* /etc/nginx/sites-available/balanceador && sudo nginx -t && sudo systemctl reload nginx
+```
+
+Si ya hay varios respaldos, se cambia `balanceador.respaldo-*` por el nombre del más reciente (`ls ~/balanceador.respaldo-*`).
+
+**6. Se prueba** en un equipo que ya tiene la CA: `https://192.168.0.10` debe abrir con el candado normal.
+
+- En los equipos que todavía no la tienen, se instala desde **http://192.168.0.10/ca.crt**, con los mismos pasos de la sección 4 (cambiando la IP).
+- La API ya acepta `https://192.168.0.10` como origen (`CORS_ORIGINS` en `backend/.env`).
+- Para probar el robot sin red: se entra una vez por HTTPS, se desconecta el Wi-Fi y se recarga.
+
+El certificado del balanceador vence a los 825 días, igual que el del servidor. Para renovarlo se repiten los pasos 1 a 5.
 
 ---
 

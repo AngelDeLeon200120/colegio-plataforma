@@ -45,7 +45,7 @@ export const updateSchoolBody = z
 
 export const changePasswordBody = z.object({
   currentPassword: z.string().min(1, 'Indica tu contraseña actual').max(200),
-  newPassword: z.string().min(12, 'Mínimo 12 caracteres').max(200),
+  newPassword: z.string().min(6, 'Mínimo 6 caracteres').max(200),
 });
 
 export const createAdminBody = z.object({ firstName: name, lastName: name, email });

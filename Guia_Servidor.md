@@ -215,14 +215,14 @@ sudo mysql colegio_saas -e "SELECT slug, name, plan FROM schools"
 ### Panel de la plataforma (super admin)
 Desde la migración 016 los colegios se administran desde el navegador, sin tocar la base de datos: `https://<servidor>/plataforma`. Ahí se crean colegios (nombre, código de acceso, plan Estándar o Premium, ciclo lectivo y primer administrador), se cambia el plan, se suspende o reactiva un colegio y se restablece la contraseña de su administrador. Los colegios no se borran, solo se suspenden. Las cuentas del panel son distintas a las de los colegios y cada acción queda registrada en la tabla `platform_audit`.
 
-La primera cuenta se crea una sola vez en el servidor. El comando pide nombre, correo y contraseña (mínimo 12 caracteres); la contraseña no se muestra al escribirla ni se guarda en ningún archivo, solo su hash en la base:
+La primera cuenta se crea una sola vez en el servidor. El comando pide nombre, correo y contraseña (mínimo 6 caracteres); la contraseña no se muestra al escribirla ni se guarda en ningún archivo, solo su hash en la base:
 
 ```bash
 # Explicación: como el usuario colegio, carga la configuración de la API y crea la primera cuenta de super admin (pide los datos en pantalla)
 sudo -u colegio bash -c 'set -a && . /etc/colegio/api.env && set +a && cd /srv/colegio/current/backend && node scripts/create-platform-admin.js'
 ```
 
-Las demás cuentas se crean desde el panel, en la pestaña "Super admins" (muestra una contraseña temporal una sola vez). Cada quien cambia su contraseña con el botón "Mi contraseña" de arriba del panel; al hacerlo se cierran sus sesiones en otros equipos.
+Las demás cuentas se crean desde el panel, en la pestaña "Super admins" (muestra una contraseña temporal una sola vez). Cada quien cambia su contraseña con el botón "Mi contraseña" de arriba del panel; al hacerlo se cierran sus sesiones en otros equipos. Si alguien olvida la suya, otro super admin la restablece con el botón "Restablecer" de esa tabla: se genera una contraseña temporal y se cierran todas sus sesiones.
 
 ```bash
 # Explicación: muestra las últimas acciones hechas desde el panel

@@ -75,4 +75,15 @@ export const platformService = {
     await platformRepository.audit(actor.id, 'PLATFORM_ADMIN_CREATED', null, { email });
     return { admin: await platformRepository.findAdmin(id), temporaryPassword };
   },
+
+  async resetAdmin(actor, id) {
+    if (id === actor.id) throw AppError.unprocessable('OWN_ACCOUNT', 'Para tu propia cuenta usa "Mi contraseña"');
+    const admin = await platformRepository.findAdmin(id);
+    if (!admin) throw AppError.notFound('Super admin no encontrado');
+    const temporaryPassword = generateTemporaryPassword(12);
+    await platformRepository.setPassword(id, await hashPassword(temporaryPassword));
+    await platformRepository.revokeOtherSessions(id, null);
+    await platformRepository.audit(actor.id, 'PLATFORM_ADMIN_RESET', null, { adminId: id, email: admin.email });
+    return { admin, temporaryPassword };
+  },
 };

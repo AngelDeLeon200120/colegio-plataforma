@@ -29,8 +29,8 @@ try {
   if (!firstName || !lastName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Nombre, apellido y un correo válido son obligatorios');
   if (await platformRepository.findAdminByEmail(email)) throw new Error('Ya existe un super admin con ese correo');
 
-  const password = await ask('Contraseña (mínimo 12 caracteres, no se muestra): ', { secret: true });
-  if (password.length < 12) throw new Error('La contraseña debe tener al menos 12 caracteres');
+  const password = await ask('Contraseña (mínimo 6 caracteres, no se muestra): ', { secret: true });
+  if (password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres');
   const repeat = await ask('Repite la contraseña: ', { secret: true });
   if (repeat !== password) throw new Error('Las contraseñas no coinciden');
 

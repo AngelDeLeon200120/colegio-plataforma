@@ -7,7 +7,7 @@ import { Field, FormError, inputClass } from '@/components/ui/Field';
 import { platformApiClient } from '../api';
 import { usePlatformStore } from '../store';
 
-const MIN_LENGTH = 12;
+const MIN_LENGTH = 6;
 
 export function PlatformPasswordDialog({ onClose }) {
   const setSession = usePlatformStore((state) => state.setSession);

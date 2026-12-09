@@ -55,5 +55,6 @@ export const platformApiClient = {
   schoolAdmins: (id) => platformApi(`/schools/${id}/admins`),
   resetSchoolAdmin: (id, userId) => platformApi(`/schools/${id}/admins/${userId}/reset-password`, { method: 'POST' }),
   admins: () => platformApi('/admins'),
+  resetAdmin: (id) => platformApi(`/admins/${id}/reset-password`, { method: 'POST' }),
   createAdmin: (body) => platformApi('/admins', { method: 'POST', body }),
 };

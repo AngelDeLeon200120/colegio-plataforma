@@ -228,8 +228,22 @@ function NewAdminDialog({ onClose, onCreated }) {
 }
 
 function AdminsTab({ onCredentials }) {
+  const myId = usePlatformStore((state) => state.admin?.id);
   const admins = useQuery({ queryKey: ['platform', 'admins'], queryFn: platformApiClient.admins });
+  const reset = useMutation({
+    mutationFn: platformApiClient.resetAdmin,
+    onSuccess: ({ admin, temporaryPassword }) =>
+      onCredentials({
+        title: 'Contraseña restablecida',
+        intro: `Sus sesiones abiertas se cerraron. Entrega la contraseña nueva a ${admin.firstName}; puede cambiarla con "Mi contraseña".`,
+        rows: [
+          ['Correo', admin.email],
+          ['Contraseña', temporaryPassword],
+        ],
+      }),
+  });
   const [creating, setCreating] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(null);
 
   return (
     <section className="space-y-4">
@@ -239,21 +253,58 @@ function AdminsTab({ onCredentials }) {
           <Plus className="size-4" /> Nuevo super admin
         </Button>
       </div>
-      <FormError error={admins.error} />
+      <FormError error={admins.error ?? reset.error} />
       {admins.isLoading && <Skeleton className="h-24 w-full rounded-lg" />}
-      <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white">
-        {admins.data?.map((admin) => (
-          <li key={admin.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-zinc-900">
-                {admin.firstName} {admin.lastName}
-              </p>
-              <p className="font-mono text-xs text-zinc-500">{admin.email}</p>
-            </div>
-            <p className="text-xs text-zinc-500">Último ingreso: {formatDate(admin.lastLoginAt)}</p>
-          </li>
-        ))}
-      </ul>
+      {admins.data && (
+        <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+          <table className="w-full text-sm">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-left text-xs text-zinc-500">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Nombre</th>
+                <th className="px-4 py-2.5 font-medium">Correo</th>
+                <th className="px-4 py-2.5 font-medium">Creado</th>
+                <th className="px-4 py-2.5 font-medium">Último ingreso</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100">
+              {admins.data.map((admin) => {
+                const mine = admin.id === myId;
+                const asking = confirmReset === admin.id;
+                return (
+                  <tr key={admin.id}>
+                    <td className="px-4 py-3 font-medium whitespace-nowrap text-zinc-900">
+                      {admin.firstName} {admin.lastName}
+                      {mine && <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-normal text-zinc-600">Tú</span>}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-600">{admin.email}</td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap text-zinc-500">{formatDate(admin.createdAt)}</td>
+                    <td className="px-4 py-3 text-xs whitespace-nowrap text-zinc-500">{formatDate(admin.lastLoginAt)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end">
+                        {!mine && (
+                          <Button
+                            size="sm"
+                            variant={asking ? 'warning' : 'ghost'}
+                            loading={reset.isPending && reset.variables === admin.id}
+                            onClick={() => {
+                              if (!asking) return setConfirmReset(admin.id);
+                              reset.mutate(admin.id, { onSettled: () => setConfirmReset(null) });
+                            }}
+                            onBlur={() => setConfirmReset(null)}
+                          >
+                            <KeyRound className="size-4" /> {asking ? '¿Restablecer? Se cerrarán sus sesiones' : 'Restablecer'}
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
       {creating && (
         <NewAdminDialog
           onClose={() => setCreating(false)}

@@ -59,6 +59,10 @@ panel.get('/admins', async (req, res) => {
   res.json({ data: await platformService.listAdmins() });
 });
 
+panel.post('/admins/:id/reset-password', validate({ params: idParams }), async (req, res) => {
+  res.json({ data: await platformService.resetAdmin(req.platformAdmin, req.valid.params.id) });
+});
+
 panel.post('/admins', validate({ body: createAdminBody }), async (req, res) => {
   res.status(201).json({ data: await platformService.createAdmin(req.platformAdmin, req.valid.body) });
 });

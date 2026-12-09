@@ -350,7 +350,7 @@ Cuentas de los dueños de la plataforma (`platform_admins`, migración 016), sep
 |---|---|---|
 | POST | `/platform/auth/login` | `{ email, password }` → `{ accessToken, admin }` y cookie `prt` |
 | POST | `/platform/auth/refresh` | Con la cookie → `{ accessToken, admin }` |
-| POST | `/platform/auth/password` | `{ currentPassword, newPassword }` (mínimo 12) con el token del panel → `{ accessToken, admin }`. Mantiene la sesión actual y cierra las demás. `422 WRONG_PASSWORD` si la actual no coincide |
+| POST | `/platform/auth/password` | `{ currentPassword, newPassword }` (mínimo 6) con el token del panel → `{ accessToken, admin }`. Mantiene la sesión actual y cierra las demás. `422 WRONG_PASSWORD` si la actual no coincide |
 | POST | `/platform/auth/logout` | Revoca la sesión y borra la cookie (204) |
 | GET | `/platform/schools` | Colegios con plan, estado y cantidad de administradores, docentes y estudiantes |
 | POST | `/platform/schools` | `{ name, slug, plan, timezone?, year: { name, startsOn, endsOn }, admin: { firstName, lastName, email } }` → crea el colegio activo, su ciclo lectivo activo y su primer administrador; devuelve `{ school, admin: { email, temporaryPassword } }`. `409 SLUG_TAKEN` si el código ya existe |
@@ -358,6 +358,7 @@ Cuentas de los dueños de la plataforma (`platform_admins`, migración 016), sep
 | GET | `/platform/schools/:id/admins` | Administradores del colegio |
 | POST | `/platform/schools/:id/admins/:userId/reset-password` | Contraseña temporal nueva y cierre de sus sesiones → `{ email, temporaryPassword }` |
 | GET | `/platform/admins` | Super admins |
+| POST | `/platform/admins/:id/reset-password` | Contraseña temporal nueva para otro super admin y cierre de todas sus sesiones → `{ admin, temporaryPassword }`. `422 OWN_ACCOUNT` si es la propia cuenta |
 | POST | `/platform/admins` | `{ firstName, lastName, email }` → `{ admin, temporaryPassword }` |
 
 No hay ruta para borrar colegios: solo se suspenden. Cada acción queda en `platform_audit` (quién, qué colegio, valores antes y después). La primera cuenta se crea con `npm run crear-superadmin` en `backend/`.

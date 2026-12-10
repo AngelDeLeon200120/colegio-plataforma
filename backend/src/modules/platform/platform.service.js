@@ -60,6 +60,20 @@ export const platformService = {
     return { logoFileId: fileId };
   },
 
+  async removeSchoolLogo(actor, id) {
+    const school = await loadSchool(id);
+    if (!school.logoFileId) return { logoFileId: null };
+    await platformRepository.setSchoolLogo(id, null);
+    await platformRepository.audit(actor.id, 'SCHOOL_LOGO_REMOVED', id, { fileId: school.logoFileId });
+    return { logoFileId: null };
+  },
+
+  async openSchoolLogo(id) {
+    const school = await loadSchool(id);
+    if (!school.logoFileId) throw AppError.notFound('El colegio no tiene logo');
+    return filesService.openStored(id, school.logoFileId);
+  },
+
   async listSchoolAdmins(id) {
     await loadSchool(id);
     return platformRepository.listSchoolAdmins(id);

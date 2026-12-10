@@ -46,6 +46,14 @@ async function platformApi(path, { method = 'GET', body, retry = true } = {}) {
   return payload?.data;
 }
 
+async function platformBlob(path, retry = true) {
+  const token = usePlatformStore.getState().accessToken;
+  const res = await fetch(`${API_URL}/api/v1/platform${path}`, { credentials: 'include', headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (res.status === 401 && retry && (await refreshPlatformSession())) return platformBlob(path, false);
+  if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => null))?.error);
+  return res.blob();
+}
+
 export const platformApiClient = {
   login: (body) => platformApi('/auth/login', { method: 'POST', body }),
   changePassword: (body) => platformApi('/auth/password', { method: 'POST', body }),
@@ -57,6 +65,8 @@ export const platformApiClient = {
     form.append('logo', logo);
     return platformApi(`/schools/${id}/logo`, { method: 'POST', body: form });
   },
+  removeSchoolLogo: (id) => platformApi(`/schools/${id}/logo`, { method: 'DELETE' }),
+  schoolLogo: (id) => platformBlob(`/schools/${id}/logo`),
   updateSchool: (id, body) => platformApi(`/schools/${id}`, { method: 'PATCH', body }),
   schoolAdmins: (id) => platformApi(`/schools/${id}/admins`),
   resetSchoolAdmin: (id, userId) => platformApi(`/schools/${id}/admins/${userId}/reset-password`, { method: 'POST' }),

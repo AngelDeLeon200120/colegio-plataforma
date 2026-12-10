@@ -42,7 +42,7 @@ export const createSchoolBody = z
   .refine((body) => body.year.endsOn > body.year.startsOn, { path: ['year', 'endsOn'], message: 'Debe ser posterior al inicio' });
 
 export const updateSchoolBody = z
-  .object({ plan, status: z.enum(['ACTIVE', 'SUSPENDED']) })
+  .object({ name: z.string().trim().min(3, 'Mínimo 3 caracteres').max(150), plan, status: z.enum(['ACTIVE', 'SUSPENDED']) })
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'No hay cambios');
 

@@ -134,6 +134,13 @@ export const filesService = {
     });
   },
 
+  async openStored(schoolId, fileId) {
+    const file = await filesRepository.findBySchool(schoolId, fileId);
+    const object = file && (await storage.getObject(file.storageKey));
+    if (!object) throw AppError.notFound('El archivo ya no está disponible');
+    return { ...servingTypeFor(file.name), name: file.name, size: object.size, stream: object.stream };
+  },
+
   /** URL firmada de 5 minutos para abrir el archivo en una pestaña (un <a> no envía el token). */
   async createDownloadUrl(user, fileId) {
     const file = await filesRepository.findAccessible(user, fileId);

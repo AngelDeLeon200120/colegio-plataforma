@@ -64,6 +64,20 @@ panel.post('/schools/:id/logo', logoUpload, validate({ params: idParams }), asyn
   res.json({ data: await platformService.setSchoolLogo(req.platformAdmin, req.valid.params.id, req.file) });
 });
 
+panel.delete('/schools/:id/logo', validate({ params: idParams }), async (req, res) => {
+  res.json({ data: await platformService.removeSchoolLogo(req.platformAdmin, req.valid.params.id) });
+});
+
+panel.get('/schools/:id/logo', validate({ params: idParams }), async (req, res) => {
+  const file = await platformService.openSchoolLogo(req.valid.params.id);
+  res.setHeader('Content-Type', file.contentType);
+  res.setHeader('Content-Length', file.size);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  file.stream.on('error', (err) => res.destroy(err));
+  file.stream.pipe(res);
+});
+
 panel.get('/schools/:id/admins', validate({ params: idParams }), async (req, res) => {
   res.json({ data: await platformService.listSchoolAdmins(req.valid.params.id) });
 });

@@ -19,11 +19,12 @@ const toSchool = (row) => ({
   plan: row.plan,
   status: row.status,
   timezone: row.timezone,
+  logoFileId: row.logo_file_id ?? null,
   createdAt: row.created_at,
   counts: { admins: Number(row.admins), teachers: Number(row.teachers), students: Number(row.students) },
 });
 
-const SCHOOL_COLUMNS = `s.id, s.name, s.slug, s.plan, s.status, s.timezone, s.created_at,
+const SCHOOL_COLUMNS = `s.id, s.name, s.slug, s.plan, s.status, s.timezone, s.logo_file_id, s.created_at,
   (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role = 'ADMIN' AND u.deleted_at IS NULL) AS admins,
   (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role = 'TEACHER' AND u.deleted_at IS NULL) AS teachers,
   (SELECT COUNT(*) FROM students st WHERE st.school_id = s.id) AS students`;
@@ -132,8 +133,8 @@ export class PlatformRepository {
     ]);
   }
 
-  async updateSchool(id, { plan, status }) {
-    const changes = Object.entries({ plan, status }).filter(([, value]) => value);
+  async updateSchool(id, { name, plan, status }) {
+    const changes = Object.entries({ name, plan, status }).filter(([, value]) => value);
     if (!changes.length) return;
     await this.db.execute(`UPDATE schools SET ${changes.map(([column]) => `${column} = ?`).join(', ')} WHERE id = ?`, [
       ...changes.map(([, value]) => value),

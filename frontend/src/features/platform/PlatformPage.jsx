@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, KeyRound, LogOut, Pause, Play, Plus, ShieldCheck, Users } from 'lucide-react';
+import { Building2, KeyRound, LogOut, Pause, Pencil, Play, Plus, ShieldCheck, Users } from 'lucide-react';
 import logo from '@/assets/tecnoedu-logo.png';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -11,6 +11,7 @@ import { FullScreenLoader } from '@/features/auth/RequireAuth';
 import { cn } from '@/lib/cn';
 import { platformApiClient } from './api';
 import { CredentialsDialog } from './components/CredentialsDialog';
+import { EditSchoolDialog } from './components/EditSchoolDialog';
 import { NewSchoolDialog } from './components/NewSchoolDialog';
 import { PlatformPasswordDialog } from './components/PlatformPasswordDialog';
 import { SchoolAdminsDialog } from './components/SchoolAdminsDialog';
@@ -51,6 +52,7 @@ function SchoolsTab({ onCredentials }) {
   });
   const [creating, setCreating] = useState(false);
   const [adminsOf, setAdminsOf] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [confirmSuspend, setConfirmSuspend] = useState(null);
 
   return (
@@ -106,6 +108,9 @@ function SchoolsTab({ onCredentials }) {
                     <td className="px-4 py-3 text-xs whitespace-nowrap text-zinc-500">{formatDate(school.createdAt)}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" title="Editar colegio" onClick={() => setEditing(school)}>
+                          <Pencil className="size-4" /> Editar
+                        </Button>
                         <Button size="sm" variant="ghost" title="Administradores" onClick={() => setAdminsOf(school)}>
                           <KeyRound className="size-4" /> Admin
                         </Button>
@@ -156,6 +161,7 @@ function SchoolsTab({ onCredentials }) {
           }}
         />
       )}
+      {editing && <EditSchoolDialog school={editing} onClose={() => setEditing(null)} />}
       {adminsOf && (
         <SchoolAdminsDialog
           school={adminsOf}

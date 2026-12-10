@@ -140,11 +140,13 @@ function SchoolsTab({ onCredentials }) {
       {creating && (
         <NewSchoolDialog
           onClose={() => setCreating(false)}
-          onCreated={({ school, admin }) => {
+          onCreated={({ school, admin, logoError }) => {
             setCreating(false);
             onCredentials({
               title: 'Colegio creado',
-              intro: `Entrega estos datos al administrador de ${school.name}. Con ellos entra en la página de inicio de sesión de la plataforma.`,
+              intro:
+                `Entrega estos datos al administrador de ${school.name}. Con ellos entra en la página de inicio de sesión de la plataforma.` +
+                (logoError ? ` El colegio quedó sin logo: ${logoError}` : ''),
               rows: [
                 ['Código', school.slug],
                 ['Correo', admin.email],

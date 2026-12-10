@@ -3,9 +3,11 @@ import { AppError } from '../../core/errors/AppError.js';
 import { runWithTenant } from '../../core/middleware/tenantContext.js';
 import { forgetSchoolPlan } from '../../core/plan.js';
 import { generateTemporaryPassword, hashPassword } from '../../core/security/password.js';
+import { matchesSignature } from '../../core/security/fileSignature.js';
 import { createAccount } from '../admin/users.service.js';
 import { adminUsersRepository } from '../admin/users.repository.js';
 import { adminUsersService } from '../admin/users.service.js';
+import { filesService } from '../files/files.service.js';
 import { platformRepository } from './platform.repository.js';
 
 const asPlatform = (schoolId, work) => runWithTenant({ schoolId, userId: null, role: 'PLATFORM' }, work);
@@ -44,6 +46,18 @@ export const platformService = {
     const details = Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, { from: school[key], to: value }]));
     await platformRepository.audit(actor.id, 'SCHOOL_UPDATED', id, details);
     return platformRepository.findSchool(id);
+  },
+
+  async setSchoolLogo(actor, id, file) {
+    if (!file) throw AppError.unprocessable('LOGO_REQUIRED', 'Selecciona una imagen');
+    if (!matchesSignature(file)) throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'La imagen no es válida. Usa PNG, JPG o WEBP.');
+    await loadSchool(id);
+    const [owner] = await platformRepository.listSchoolAdmins(id);
+    if (!owner) throw AppError.unprocessable('NO_SCHOOL_ADMIN', 'El colegio no tiene administrador');
+    const fileId = await asPlatform(id, () => filesService.store({ id: owner.id, schoolId: id }, file, 'SCHOOL_LOGO'));
+    await platformRepository.setSchoolLogo(id, fileId);
+    await platformRepository.audit(actor.id, 'SCHOOL_LOGO_SET', id, { fileId, name: file.originalname.slice(0, 120), size: file.size });
+    return { logoFileId: fileId };
   },
 
   async listSchoolAdmins(id) {

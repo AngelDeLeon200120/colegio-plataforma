@@ -1,8 +1,19 @@
 import { Router } from 'express';
 import { platformLoginLimiter } from '../../core/middleware/rateLimit.js';
+import { upload } from '../../core/middleware/upload.js';
 import { validate } from '../../core/middleware/validate.js';
 import { authenticatePlatform, PLATFORM_COOKIE, platformAuth, platformCookieOptions } from './platform.auth.js';
-import { changePasswordBody, createAdminBody, createSchoolBody, idParams, loginBody, schoolAdminParams, updateSchoolBody } from './platform.schemas.js';
+import {
+  changePasswordBody,
+  createAdminBody,
+  createSchoolBody,
+  idParams,
+  loginBody,
+  SCHOOL_LOGO_EXTENSIONS,
+  SCHOOL_LOGO_MAX_BYTES,
+  schoolAdminParams,
+  updateSchoolBody,
+} from './platform.schemas.js';
 import { platformService } from './platform.service.js';
 
 export const platformRouter = Router();
@@ -45,6 +56,12 @@ panel.post('/schools', validate({ body: createSchoolBody }), async (req, res) =>
 
 panel.patch('/schools/:id', validate({ params: idParams, body: updateSchoolBody }), async (req, res) => {
   res.json({ data: await platformService.updateSchool(req.platformAdmin, req.valid.params.id, req.valid.body) });
+});
+
+const logoUpload = upload({ extensions: SCHOOL_LOGO_EXTENSIONS, maxBytes: SCHOOL_LOGO_MAX_BYTES }).single('logo');
+
+panel.post('/schools/:id/logo', logoUpload, validate({ params: idParams }), async (req, res) => {
+  res.json({ data: await platformService.setSchoolLogo(req.platformAdmin, req.valid.params.id, req.file) });
 });
 
 panel.get('/schools/:id/admins', validate({ params: idParams }), async (req, res) => {

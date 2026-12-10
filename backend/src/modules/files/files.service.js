@@ -86,6 +86,9 @@ class FilesRepository extends BaseRepository {
            OR EXISTS (
                 SELECT 1 FROM posts p
                  WHERE p.school_id = f.school_id AND p.image_file_id = f.id AND p.deleted_at IS NULL)
+           OR EXISTS (
+                SELECT 1 FROM schools sc
+                 WHERE sc.id = f.school_id AND sc.logo_file_id = f.id)
            -- Adjunto de un mensaje: lo ve quien puede ver la conversación
            OR EXISTS (
                 SELECT 1 FROM message_attachments ma

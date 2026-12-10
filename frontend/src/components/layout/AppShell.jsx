@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import logo from '@/assets/tecnoedu-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
+import { useImageUrl } from '@/features/feed/hooks';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
 import { useAuthStore } from '@/features/auth/store';
 import { useMessagesLive, useUnreadMessages } from '@/features/messages/hooks';
@@ -95,14 +96,24 @@ const NAVIGATION_BY_ROLE = {
   ],
 };
 
-function SchoolBadge({ name, premium }) {
+function SchoolBadge({ name, premium, logoFileId }) {
+  const { data: logoUrl } = useImageUrl(logoFileId);
+  const [failedUrl, setFailedUrl] = useState(null);
+  const showLogo = Boolean(logoUrl) && failedUrl !== logoUrl;
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <span
-        className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-white', premium ? 'text-[#0b2a21]' : 'bg-brand-600')}
-        style={premium ? { background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' } : undefined}
+        className={cn(
+          'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-white',
+          showLogo ? 'border border-zinc-200 bg-white' : premium ? 'text-[#0b2a21]' : 'bg-brand-600',
+        )}
+        style={premium && !showLogo ? { background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' } : undefined}
       >
-        <GraduationCap className="size-[18px]" />
+        {showLogo ? (
+          <img src={logoUrl} alt={`Logo de ${name}`} className="size-full object-cover" onError={() => setFailedUrl(logoUrl)} />
+        ) : (
+          <GraduationCap className="size-[18px]" />
+        )}
       </span>
       <p className="truncate text-[22px] leading-none text-zinc-700" style={premium ? { fontFamily: "Georgia, 'Times New Roman', serif" } : undefined}>
         {name}
@@ -146,6 +157,7 @@ function PremiumReveal({ name }) {
 export function AppShell() {
   const schoolName = useAuthStore((state) => state.user?.school.name);
   const premium = useAuthStore((state) => state.user?.school.plan) === 'PREMIUM';
+  const logoFileId = useAuthStore((state) => state.user?.school.logoFileId);
   const role = useAuthStore((state) => state.user?.role);
   const unreadCount = useNotificationStore((state) => state.unreadCount);
   const { pathname } = useLocation();
@@ -194,7 +206,7 @@ export function AppShell() {
         >
           <Menu className="size-5" />
         </button>
-        <SchoolBadge name={schoolName} premium={premium} />
+        <SchoolBadge name={schoolName} premium={premium} logoFileId={logoFileId} />
         <div className="ml-auto flex items-center gap-1">
           <NotificationBell align="right" />
           <UserMenu compact />

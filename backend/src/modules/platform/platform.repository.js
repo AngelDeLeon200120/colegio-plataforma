@@ -141,6 +141,16 @@ export class PlatformRepository {
     ]);
   }
 
+  async setSchoolLogo(schoolId, fileId) {
+    await this.db.execute(
+      `UPDATE files f JOIN schools s ON s.id = f.school_id AND s.logo_file_id = f.id
+          SET f.deleted_at = CURRENT_TIMESTAMP
+        WHERE s.id = ? AND f.deleted_at IS NULL`,
+      [schoolId],
+    );
+    await this.db.execute('UPDATE schools SET logo_file_id = ? WHERE id = ?', [fileId, schoolId]);
+  }
+
   async listSchoolAdmins(schoolId) {
     const rows = await this.rows(
       `SELECT id, email, first_name, last_name, status, last_login_at FROM users

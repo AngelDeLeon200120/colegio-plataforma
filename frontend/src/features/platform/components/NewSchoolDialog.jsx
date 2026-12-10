@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ImagePlus, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
 import { cn } from '@/lib/cn';
+import { formatBytes } from '@/lib/format';
 import { platformApiClient } from '../api';
 
 const toSlug = (value) =>
@@ -14,6 +16,75 @@ const toSlug = (value) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
+
+const LOGO_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+const logoProblem = (file) => {
+  if (!LOGO_EXTENSIONS.includes(file.name.toLowerCase().split('.').pop())) return 'Usa una imagen PNG, JPG o WEBP.';
+  if (file.size > MAX_LOGO_BYTES) return `La imagen pesa ${formatBytes(file.size)}; el máximo es 2 MB.`;
+  return null;
+};
+
+async function createWithLogo({ logo, ...body }) {
+  const result = await platformApiClient.createSchool(body);
+  if (!logo) return result;
+  try {
+    await platformApiClient.uploadSchoolLogo(result.school.id, logo);
+    return result;
+  } catch (error) {
+    return { ...result, logoError: error.message ?? 'No se pudo subir la imagen.' };
+  }
+}
+
+function LogoPicker({ file, onChange, problem }) {
+  const input = useRef(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+  return (
+    <div className="space-y-1">
+      <span className="block text-sm font-medium text-zinc-700">Logo (opcional)</span>
+      <input
+        ref={input}
+        type="file"
+        accept={LOGO_EXTENSIONS.map((extension) => `.${extension}`).join(',') + ',image/png,image/jpeg,image/webp'}
+        className="hidden"
+        onChange={(event) => {
+          onChange(event.target.files[0] ?? null);
+          event.target.value = '';
+        }}
+      />
+      {file ? (
+        <div className="flex items-center gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm">
+          <img src={preview} alt="" className="size-10 shrink-0 rounded-full border border-zinc-200 object-cover" />
+          <span className="min-w-0 flex-1 truncate font-medium text-zinc-700">{file.name}</span>
+          <span className="shrink-0 text-xs text-zinc-400">{formatBytes(file.size)}</span>
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            aria-label="Quitar logo"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current.click()}
+          className="flex w-full items-center gap-2 rounded-md border border-dashed border-zinc-300 px-3 py-2 text-left text-sm text-zinc-600 hover:bg-zinc-50"
+        >
+          <ImagePlus className="size-4 shrink-0" />
+          <span>
+            Subir logo
+            <span className="block text-xs text-zinc-400">PNG, JPG o WEBP · hasta 2 MB · se muestra en un círculo</span>
+          </span>
+        </button>
+      )}
+      {problem && <p className="text-xs text-red-600">{problem}</p>}
+    </div>
+  );
+}
 
 const PLANS = [
   { value: 'STANDARD', label: 'Estándar', hint: 'Funciones básicas: cursos, notas, mensajes.' },
@@ -31,9 +102,11 @@ export function NewSchoolDialog({ onClose, onCreated }) {
   const [startsOn, setStartsOn] = useState(`${year}-01-15`);
   const [endsOn, setEndsOn] = useState(`${year}-10-31`);
   const [admin, setAdmin] = useState({ firstName: '', lastName: '', email: '' });
+  const [logo, setLogo] = useState(null);
+  const logoError = logo && logoProblem(logo);
 
   const create = useMutation({
-    mutationFn: platformApiClient.createSchool,
+    mutationFn: createWithLogo,
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['platform', 'schools'] });
       onCreated(result);
@@ -45,7 +118,8 @@ export function NewSchoolDialog({ onClose, onCreated }) {
 
   const submit = (event) => {
     event.preventDefault();
-    create.mutate({ name, slug: effectiveSlug, plan, year: { name: yearName, startsOn, endsOn }, admin });
+    if (logoError) return;
+    create.mutate({ name, slug: effectiveSlug, plan, year: { name: yearName, startsOn, endsOn }, admin, logo });
   };
 
   const setAdminField = (field) => (event) => setAdmin({ ...admin, [field]: event.target.value });
@@ -119,6 +193,7 @@ export function NewSchoolDialog({ onClose, onCreated }) {
               ))}
             </div>
           </fieldset>
+          <LogoPicker file={logo} onChange={setLogo} problem={logoError} />
         </section>
 
         <section className="space-y-3">

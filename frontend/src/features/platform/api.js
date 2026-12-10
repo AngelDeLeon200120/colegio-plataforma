@@ -24,15 +24,16 @@ export function refreshPlatformSession() {
 
 async function platformApi(path, { method = 'GET', body, retry = true } = {}) {
   const token = usePlatformStore.getState().accessToken;
+  const isForm = body instanceof FormData;
   const res = await fetch(`${API_URL}/api/v1/platform${path}`, {
     method,
     credentials: 'include',
     headers: {
       Accept: 'application/json',
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || isForm ? body : JSON.stringify(body),
   });
 
   if (res.status === 204) return null;
@@ -51,6 +52,11 @@ export const platformApiClient = {
   logout: () => platformApi('/auth/logout', { method: 'POST' }),
   schools: () => platformApi('/schools'),
   createSchool: (body) => platformApi('/schools', { method: 'POST', body }),
+  uploadSchoolLogo(id, logo) {
+    const form = new FormData();
+    form.append('logo', logo);
+    return platformApi(`/schools/${id}/logo`, { method: 'POST', body: form });
+  },
   updateSchool: (id, body) => platformApi(`/schools/${id}`, { method: 'PATCH', body }),
   schoolAdmins: (id) => platformApi(`/schools/${id}/admins`),
   resetSchoolAdmin: (id, userId) => platformApi(`/schools/${id}/admins/${userId}/reset-password`, { method: 'POST' }),

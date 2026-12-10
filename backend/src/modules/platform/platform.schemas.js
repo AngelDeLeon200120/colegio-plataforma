@@ -6,6 +6,9 @@ const email = z.string().trim().toLowerCase().email('Correo inválido').max(190)
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha AAAA-MM-DD');
 const plan = z.enum(['STANDARD', 'PREMIUM']);
 
+export const SCHOOL_LOGO_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
+export const SCHOOL_LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
 const RESERVED_SLUGS = ['plataforma', 'www', 'api', 'admin', 'app', 'login'];
 
 export const idParams = z.object({ id });

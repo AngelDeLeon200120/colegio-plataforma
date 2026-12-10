@@ -32,6 +32,7 @@ CREATE TABLE schools (
   currency      CHAR(3)         NOT NULL DEFAULT 'GTQ',
   status        ENUM('TRIAL','ACTIVE','SUSPENDED') NOT NULL DEFAULT 'TRIAL',
   plan          ENUM('STANDARD','PREMIUM') NOT NULL DEFAULT 'STANDARD' COMMENT 'Plan contratado: cambia el estilo del inicio de sesión',
+  logo_file_id  BIGINT UNSIGNED NULL COMMENT 'Logo del encabezado (files)',
   settings      JSON            NULL COMMENT 'Intervalo de recordatorios, nota mínima, etc.',
   created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -285,7 +286,7 @@ CREATE TABLE files (
   mime_type      VARCHAR(120)    NOT NULL,
   size_bytes     INT UNSIGNED    NOT NULL,
   sha256         CHAR(64)        NULL,
-  purpose        ENUM('ACTIVITY_RESOURCE','SUBMISSION','GRADE_IMPORT','AVATAR','PAYMENT_RECEIPT','POST_IMAGE','STAFF_CHAT','MESSAGE') NOT NULL,
+  purpose        ENUM('ACTIVITY_RESOURCE','SUBMISSION','GRADE_IMPORT','AVATAR','PAYMENT_RECEIPT','POST_IMAGE','STAFF_CHAT','MESSAGE','SCHOOL_LOGO') NOT NULL,
   created_at     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   deleted_at     DATETIME        NULL,
   PRIMARY KEY (id),
@@ -1128,6 +1129,10 @@ CREATE TABLE IF NOT EXISTS platform_audit (
   CONSTRAINT fk_platform_audit_admin FOREIGN KEY (admin_id) REFERENCES platform_admins (id),
   CONSTRAINT fk_platform_audit_school FOREIGN KEY (school_id) REFERENCES schools (id)
 ) ENGINE=InnoDB;
+
+-- Logo del colegio (migración 019): la FK va aquí porque files se crea después de schools
+ALTER TABLE schools
+  ADD CONSTRAINT fk_schools_logo FOREIGN KEY (id, logo_file_id) REFERENCES files (school_id, id);
 
 -- =============================================================================
 -- 10. CONSULTAS DE REFERENCIA (patrones que usarán los repositorios)

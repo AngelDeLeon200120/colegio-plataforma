@@ -1,4 +1,4 @@
-const CACHE = 'colegio-sin-conexion-v1';
+const CACHE = 'colegio-sin-conexion-v2';
 const OFFLINE_PAGE = '/sin-conexion.html';
 const UNAVAILABLE = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 

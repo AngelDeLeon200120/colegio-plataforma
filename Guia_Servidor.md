@@ -125,14 +125,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 
 
 En los demás comandos de esta guía se cambia `-i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9` por `colegio-remoto`. Por ejemplo, `scp archivo colegio-remoto:/tmp/`.
 
-**TablePlus desde fuera.** Primero se abre el túnel local y se deja esa ventana abierta mientras se usa TablePlus:
+**TablePlus desde fuera.** TablePlus para Windows no acepta bien la llave ed25519 (pide una passphrase que no existe), así que el túnel lo hace el SSH de Windows. Se abre esta ventana y se deja abierta mientras se usa TablePlus:
 
 ```powershell
-# Explicación: abre en esta computadora el puerto 2222, que lleva al SSH del servidor por Cloudflare
-cloudflared access tcp --hostname ssh.tecnoedu.site --url 127.0.0.1:2222
+# Explicación: el puerto 3307 de esta computadora (solo ella puede usarlo) lleva al MySQL del servidor, pasando por Cloudflare Access
+ssh -N -L 3307:127.0.0.1:3306 colegio-remoto
 ```
 
-En la conexión de TablePlus (sección 6), en la parte SSH, se usa Server `127.0.0.1` y Port `2222`. Lo demás queda igual.
+En TablePlus la conexión va **sin Over SSH**: Host `127.0.0.1`, Port `3307`, User `consulta`, la contraseña de `consulta` y Database `colegio_saas`. Conviene ponerle Tag `production` para no confundirla con la base local.
 
 **Quitar el acceso** (por ejemplo, si se pierde una computadora): en *Access controls → Applications → SSH servidor colegio* se quita ese correo de la política. Si la llave SSH estaba en esa computadora, también se cambia la llave del servidor.
 

@@ -1,5 +1,6 @@
 const CACHE = 'colegio-sin-conexion-v1';
 const OFFLINE_PAGE = '/sin-conexion.html';
+const UNAVAILABLE = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,11 +26,13 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate') return;
   event.respondWith(
     (async () => {
+      const offline = async (response) => (await caches.match(OFFLINE_PAGE)) || response || Response.error();
       try {
         const preloaded = await event.preloadResponse;
-        return preloaded || (await fetch(event.request));
+        const response = preloaded || (await fetch(event.request));
+        return UNAVAILABLE.has(response.status) ? offline(response) : response;
       } catch {
-        return (await caches.match(OFFLINE_PAGE)) || Response.error();
+        return offline();
       }
     })(),
   );

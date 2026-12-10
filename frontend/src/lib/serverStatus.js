@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 const RETRY_MS = 5000;
-const UNAVAILABLE = new Set([502, 503, 504]);
+const UNAVAILABLE = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
 export const useServerStatus = create(() => ({ down: false, checking: false }));
 

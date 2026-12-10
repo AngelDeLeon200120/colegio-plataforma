@@ -104,7 +104,8 @@ function SchoolBadge({ name, premium, logoFileId }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <span
         className={cn(
-          'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-white',
+          'flex shrink-0 items-center justify-center overflow-hidden rounded-full text-white',
+          showLogo ? 'size-12' : 'size-8',
           showLogo ? cn('border-2 bg-white', premium ? 'border-[#c9973f]' : 'border-brand-600') : premium ? 'text-[#0b2a21]' : 'bg-brand-600',
         )}
         style={premium && !showLogo ? { background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' } : undefined}
@@ -285,7 +286,7 @@ export function AppShell() {
               collapsed && 'md:px-2 md:py-3',
             )}
           >
-            <img src={logo} alt="TecnoEdu · Educación inteligente" className="w-full max-w-52" />
+            <img src={logo} alt="TecnoEdu · Educación inteligente" className="w-full max-w-36" />
           </div>
         </aside>
 

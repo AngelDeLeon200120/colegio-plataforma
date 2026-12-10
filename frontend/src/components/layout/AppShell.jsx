@@ -105,7 +105,7 @@ function SchoolBadge({ name, premium, logoFileId }) {
       <span
         className={cn(
           'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-white',
-          showLogo ? 'border border-zinc-200 bg-white' : premium ? 'text-[#0b2a21]' : 'bg-brand-600',
+          showLogo ? cn('border-2 bg-white', premium ? 'border-[#c9973f]' : 'border-brand-600') : premium ? 'text-[#0b2a21]' : 'bg-brand-600',
         )}
         style={premium && !showLogo ? { background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' } : undefined}
       >
@@ -115,7 +115,10 @@ function SchoolBadge({ name, premium, logoFileId }) {
           <GraduationCap className="size-[18px]" />
         )}
       </span>
-      <p className="truncate text-[22px] leading-none text-zinc-700" style={premium ? { fontFamily: "Georgia, 'Times New Roman', serif" } : undefined}>
+      <p
+        className="line-clamp-2 text-[17px] leading-tight break-words text-zinc-700 sm:text-lg"
+        style={premium ? { fontFamily: "Georgia, 'Times New Roman', serif" } : undefined}
+      >
         {name}
       </p>
     </div>

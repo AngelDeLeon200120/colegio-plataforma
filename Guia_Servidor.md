@@ -173,12 +173,48 @@ Los puertos **4000** (API) y **3306** (MySQL) no están abiertos: solo se usan d
 - Versión 8.4 (paquete `mysql-server` de Ubuntu), escucha en `127.0.0.1:3306` (`bind-address` en `/etc/mysql/mysql.conf.d/mysqld.cnf`).
 - Base `colegio_saas` en `utf8mb4`.
 - Usuario de la aplicación `colegio_app@localhost`, solo con permisos sobre `colegio_saas`.
+- Usuario de consulta `consulta@localhost`: **solo lectura** de `colegio_saas`, para revisar datos desde la computadora (abajo).
 - La API trabaja todas las fechas en UTC (`SET time_zone = '+00:00'` en cada conexión).
 
 ```bash
 # Explicación: abre la consola de MySQL como administrador (entra por el socket local, sin contraseña)
 sudo mysql colegio_saas
 ```
+
+### Consultar la base desde la computadora (TablePlus, solo lectura)
+
+MySQL no está abierto a la red. Para verlo desde la computadora, TablePlus entra primero al servidor por SSH y desde ahí se conecta a MySQL. Se usa el usuario `consulta`, que **solo puede leer**: un error en TablePlus no puede cambiar ni borrar nada de la plataforma. Solo funciona dentro de la red del colegio (SSH no pasa por tecnoedu.site).
+
+**1. Crear el usuario (una vez).** Desde PowerShell, en la carpeta del proyecto. Pide la contraseña de sudo y al final muestra la contraseña del usuario `consulta` **una sola vez**:
+
+```powershell
+# Explicación: copia el script al servidor
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy/scripts/usuario-consulta.sh tecnoedu@192.168.0.9:/tmp/
+```
+
+```powershell
+# Explicación: crea el usuario de solo lectura y borra el script de /tmp
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo bash /tmp/usuario-consulta.sh; rm -f /tmp/usuario-consulta.sh"
+```
+
+Si se pierde la contraseña, se vuelve a ver con `sudo cat /etc/colegio/consulta.env` en el servidor. También se puede volver a correr el script, que genera una nueva y deja de servir la anterior.
+
+**2. Conexión en TablePlus.** *Create a new connection* → **MySQL**:
+
+| Campo | Valor |
+|---|---|
+| Name | `Servidor (solo lectura)` |
+| Host / Port | `127.0.0.1` / `3306` |
+| User / Password | `consulta` / la contraseña del paso 1 |
+| Database | `colegio_saas` |
+| **Over SSH** | activado |
+| Server / Port | `192.168.0.9` / `22` |
+| User | `tecnoedu` |
+| Use SSH key | activado; *Import a private key* → `C:\Users\<tu usuario>\.ssh\colegio_server_ed25519` (el archivo **sin** `.pub`) |
+
+Con **Test** debe salir todo en verde; luego **Connect**. Para cambiar datos de verdad se usa la plataforma, o `sudo mysql colegio_saas` en el servidor con mucho cuidado y después de un respaldo (`sudo colegio-respaldo`).
+
+La conexión **LOCAL** de TablePlus (`127.0.0.1`, puerto `3399`) es la base de desarrollo de la computadora: solo responde con la plataforma local encendida (acceso "Levantar").
 
 ### Plan de cada colegio (Estándar o Premium)
 El plan está en la columna `schools.plan` (migración 015). Todos empiezan en Estándar. Premium cambia la presentación, no lo que se puede hacer: la página de inicio de sesión (verde, crema y dorado, con animación al cargar y al entrar; aparece al escribir el código de ese colegio) y los colores dentro de la plataforma (menú verde oscuro, detalles dorados, fondo crema y títulos con letra serif). Las personas ya conectadas ven el cambio la próxima vez que inicien sesión o recarguen la página.

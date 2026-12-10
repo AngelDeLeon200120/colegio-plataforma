@@ -2,7 +2,7 @@
 # Explicación: REEMPLAZA los datos del servidor. Uso desde la carpeta del proyecto, con la plataforma local encendida (MySQL en 3399):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\migrar-datos.ps1
 param(
-  [string]$Servidor = 'tecnoedu@192.168.0.10',
+  [string]$Servidor = 'tecnoedu@192.168.0.9',
   [string]$Llave = (Join-Path $env:USERPROFILE '.ssh\colegio_server_ed25519'),
   [string]$MysqlBin = 'C:\Program Files\MySQL\MySQL Server 8.0\bin',
   [int]$PuertoLocal = 3399,

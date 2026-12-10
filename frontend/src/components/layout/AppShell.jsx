@@ -21,6 +21,7 @@ import {
   Wallet,
   Lock,
 } from 'lucide-react';
+import fondoEstandar from '@/assets/fondo-estandar.webp';
 import logo from '@/assets/tecnoedu-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
 import { useImageUrl } from '@/features/feed/hooks';
@@ -233,7 +234,9 @@ export function AppShell() {
         <aside
           className={cn(
             'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform] duration-200',
-            premium ? 'border-r-[3px] border-[#e2b25c] bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]' : 'border-zinc-300 bg-white',
+            premium
+              ? 'border-r-[3px] border-[#e2b25c] bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]'
+              : 'border-zinc-300 bg-[linear-gradient(180deg,#f7fafe_0%,#fdf9f3_55%,#fdf3e6_100%)]',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
             collapsed ? 'md:w-[72px]' : 'md:w-72',
@@ -267,10 +270,10 @@ export function AppShell() {
                   className={cn(
                     'relative flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium transition-colors',
                     locked
-                      ? cn('text-zinc-400 hover:bg-zinc-50', isActive(item) && 'bg-zinc-100')
+                      ? cn('text-zinc-400 hover:bg-white/70', isActive(item) && 'bg-zinc-100')
                       : premium
                         ? cn('text-[#d9e3dc]', glowing ? 'text-white' : 'hover:bg-white/5 hover:text-white')
-                        : cn('text-zinc-700 hover:bg-zinc-100', isActive(item) && 'bg-brand-50 text-brand-700 hover:bg-brand-100'),
+                        : cn('text-zinc-700 hover:bg-white/70', isActive(item) && 'bg-brand-100/80 text-brand-700 hover:bg-brand-100'),
                   )}
                 >
                   <span className="relative shrink-0">
@@ -316,7 +319,10 @@ export function AppShell() {
           </div>
         </aside>
 
-        <main className={cn('flex min-h-0 min-w-0 flex-1 flex-col', premium && 'premium-rise')}>
+        <main
+          className={cn('flex min-h-0 min-w-0 flex-1 flex-col', premium ? 'premium-rise' : 'bg-cover bg-center bg-no-repeat')}
+          style={premium ? undefined : { backgroundImage: `url(${fondoEstandar})` }}
+        >
           <Outlet />
         </main>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AlertCircle, Eye, EyeOff, GraduationCap } from 'lucide-react';
+import fondoLogin from '@/assets/fondo-login.webp';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { authApi } from './api';
@@ -131,7 +132,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center px-4 py-12">
+    <div className="flex min-h-full items-center justify-center bg-cover bg-center bg-no-repeat px-4 py-12" style={{ backgroundImage: `url(${fondoLogin})` }}>
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <span className="flex size-10 items-center justify-center rounded-full bg-brand-600 text-white">
@@ -141,7 +142,7 @@ export function LoginPage() {
           <p className="mt-1 text-sm text-zinc-500">Accede a tu plataforma escolar</p>
         </div>
 
-        <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-2xl border border-zinc-200 bg-white/95 p-7 shadow-lg backdrop-blur-sm">
           {generalError && (
             <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
@@ -204,7 +205,7 @@ export function LoginPage() {
             </div>
           </Field>
 
-          <Button type="submit" variant="primary" className="h-9 w-full" loading={submitting}>
+          <Button type="submit" variant="primary" className="h-10 w-full rounded-full" loading={submitting}>
             Entrar
           </Button>
         </form>

@@ -462,7 +462,7 @@ export function FeedPage() {
   const canPublish = first?.canPublish ?? user.role === 'ADMIN';
 
   return (
-    <div className="w-full overflow-y-auto bg-zinc-50">
+    <div className="w-full overflow-y-auto [:root[data-plan=premium]_&]:bg-zinc-50">
       <div className="mx-auto flex max-w-5xl gap-6 px-4 py-6 sm:px-6">
         <div className="min-w-0 flex-1 space-y-4">
           <header>

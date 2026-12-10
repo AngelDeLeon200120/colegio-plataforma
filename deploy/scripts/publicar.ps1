@@ -1,7 +1,7 @@
 # Explicación: publica en el servidor la versión del último commit (lo que está en Git, no los cambios sin commit). Uso desde la carpeta del proyecto:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1
 param(
-  [string]$Servidor = 'tecnoedu@192.168.0.9',
+  [string]$Servidor = 'tecnoedu@192.168.0.10',
   [string]$Llave = (Join-Path $env:USERPROFILE '.ssh\colegio_server_ed25519')
 )
 $ErrorActionPreference = 'Stop'

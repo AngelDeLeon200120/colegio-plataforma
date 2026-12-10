@@ -2,7 +2,7 @@
 # Explicación: REEMPLAZA los datos del servidor. Uso desde la carpeta del proyecto, con la plataforma local encendida (MySQL en 3399):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\migrar-datos.ps1
 param(
-  [string]$Servidor = 'tecnoedu@192.168.0.9',
+  [string]$Servidor = 'tecnoedu@192.168.0.10',
   [string]$Llave = (Join-Path $env:USERPROFILE '.ssh\colegio_server_ed25519'),
   [string]$MysqlBin = 'C:\Program Files\MySQL\MySQL Server 8.0\bin',
   [int]$PuertoLocal = 3399,
@@ -15,6 +15,7 @@ $temporal = Join-Path $env:TEMP 'colegio-migracion'
 New-Item -ItemType Directory -Force $temporal | Out-Null
 $dump = Join-Path $temporal 'colegio_saas.sql'
 $archivos = Join-Path $temporal 'uploads.tar.gz'
+$guion = Join-Path $temporal 'migrar-datos.sh'
 
 # Explicación: copia de la base local (consistente, con rutinas y eventos), en UTF-8.
 & (Join-Path $MysqlBin 'mysqldump.exe') -h 127.0.0.1 -P $PuertoLocal -u root --single-transaction --routines --events --triggers --hex-blob --set-gtid-purged=OFF --default-character-set=utf8mb4 --result-file=$dump colegio_saas
@@ -23,10 +24,6 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo exportar la base local (¿está enc
 # Explicación: empaqueta la carpeta de archivos subidos.
 tar -czf $archivos -C (Split-Path $UploadsLocal) (Split-Path $UploadsLocal -Leaf)
 if ($LASTEXITCODE -ne 0) { throw 'No se pudieron empaquetar los archivos subidos.' }
-
-# Explicación: sube ambos al servidor.
-scp -q -i $Llave $dump $archivos "${Servidor}:/tmp/"
-if ($LASTEXITCODE -ne 0) { throw 'No se pudieron subir los datos al servidor.' }
 
 # Explicación: en el servidor detiene la API, respalda lo que hubiera, importa la base, coloca los archivos con su dueño y vuelve a encender la API.
 $remoto = @'
@@ -45,7 +42,14 @@ rm -f /tmp/colegio_saas.sql /tmp/uploads.tar.gz
 sudo systemctl start colegio-api
 echo DATOS-MIGRADOS
 '@
-$remoto -replace "`r", '' | ssh -i $Llave $Servidor 'bash -s'
+[System.IO.File]::WriteAllText($guion, ($remoto -replace "`r", ''), $OutputEncoding)
+
+# Explicación: sube la base, los archivos y los pasos al servidor.
+scp -q -i $Llave $dump $archivos $guion "${Servidor}:/tmp/"
+if ($LASTEXITCODE -ne 0) { throw 'No se pudieron subir los datos al servidor.' }
+
+# Explicación: corre los pasos en el servidor con una consola (-t), para que sudo pueda pedir la contraseña.
+ssh -t -i $Llave $Servidor 'bash /tmp/migrar-datos.sh; resultado=$?; rm -f /tmp/migrar-datos.sh; exit $resultado'
 if ($LASTEXITCODE -ne 0) { throw 'La importación en el servidor falló.' }
 
 # Explicación: borra las copias temporales de esta computadora (traen datos personales).

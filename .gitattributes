@@ -1,0 +1,4 @@
+# Lo que se copia a los servidores Linux va siempre con finales de línea de Linux (LF), aunque se trabaje en Windows
+*.sh text eol=lf
+deploy/nginx/** text eol=lf
+deploy/systemd/** text eol=lf

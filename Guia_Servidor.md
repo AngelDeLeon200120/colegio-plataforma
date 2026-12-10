@@ -11,10 +11,10 @@ Los archivos de configuración y los scripts están en la carpeta [`deploy/`](de
 | Dato | Valor |
 |---|---|
 | Sistema | Ubuntu 26.04.1 LTS (kernel 7.0), servidor físico |
-| Equipo | 2 núcleos, 3 GB de RAM, disco de 98 GB |
+| Equipo | Revisar con `nproc`, `free -h` y `df -h /` (el equipo anterior tenía 2 núcleos, 3 GB de RAM y 98 GB de disco) |
 | Nombre | `tecnoedu` |
-| Red | Interfaz `enp4s0`, IP `192.168.0.9/24`, puerta de enlace `192.168.0.1`, MAC `00:25:ab:40:1d:78` |
-| Dirección de la plataforma | **https://192.168.0.9** |
+| Red | IP `192.168.0.10/24`, puerta de enlace `192.168.0.1` (hasta diciembre de 2026 la plataforma estuvo en 192.168.0.9) |
+| Dirección de la plataforma | **https://192.168.0.10** |
 | Usuario para administrar | `tecnoedu` (entra por SSH con llave) |
 | Zona horaria del sistema | UTC (la plataforma calcula las horas con la zona del colegio, America/Guatemala) |
 
@@ -61,14 +61,14 @@ Desde la computadora de administración se entra con una llave SSH propia de est
 
 ```powershell
 # Explicación: abre una consola en el servidor usando la llave colegio_server_ed25519 (está en la carpeta .ssh de tu usuario de Windows)
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10
 ```
 
 Para autorizar la llave en un servidor nuevo (se escribe la contraseña del servidor una sola vez):
 
 ```powershell
 # Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario tecnoedu
-Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh tecnoedu@192.168.0.9 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh tecnoedu@192.168.0.10 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 ```
 
 La llave privada (`colegio_server_ed25519`, sin `.pub`) **no se comparte ni se sube a Git**: quien la tenga puede entrar al servidor.
@@ -103,18 +103,18 @@ sudo -l
 
 En modo producción la cookie de sesión es `Secure`: el navegador solo la envía por HTTPS. Como la plataforma vive en una IP de la red local, se usa una **CA propia**:
 
-- El script de preparación crea la CA (`ca.crt`/`ca.key`, válida 10 años) y con ella firma el certificado del servidor para `IP:192.168.0.9` (válido 825 días; vence el **5 de marzo de 2029**).
+- El script de preparación crea la CA (`ca.crt`/`ca.key`, válida 10 años) y con ella firma el certificado del servidor para la IP del servidor (válido 825 días; la fecha exacta se ve con `sudo openssl x509 -in /etc/colegio/pki/servidor.crt -noout -enddate`).
 - Cada equipo que vaya a usar la plataforma debe **confiar en la CA una sola vez**. Después, el candado aparece normal y no hay advertencias.
 
 ### Instalar la CA en cada equipo
 
-El certificado se descarga desde **http://192.168.0.9/ca.crt** (por HTTP, a propósito: todavía no se confía en el HTTPS).
+El certificado se descarga desde **http://192.168.0.10/ca.crt** (por HTTP, a propósito: todavía no se confía en el HTTPS).
 
 **Windows** (cada usuario de la computadora):
 
 ```powershell
 # Explicación: descarga el certificado de la CA del servidor
-Invoke-WebRequest http://192.168.0.9/ca.crt -OutFile "$env:TEMP\colegio-ca.crt"
+Invoke-WebRequest http://192.168.0.10/ca.crt -OutFile "$env:TEMP\colegio-ca.crt"
 ```
 
 ```powershell
@@ -124,9 +124,9 @@ certutil -user -addstore Root "$env:TEMP\colegio-ca.crt"
 
 Luego cierra y vuelve a abrir el navegador (Chrome y Edge usan el almacén de Windows).
 
-**Android:** abre `http://192.168.0.9/ca.crt` en el teléfono → se descarga → Ajustes → Seguridad → Más ajustes de seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA** → elige `ca.crt`. (Los nombres del menú cambian un poco según la marca.)
+**Android:** abre `http://192.168.0.10/ca.crt` en el teléfono → se descarga → Ajustes → Seguridad → Más ajustes de seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA** → elige `ca.crt`. (Los nombres del menú cambian un poco según la marca.)
 
-**iPhone / iPad:** abre `http://192.168.0.9/ca.crt` en Safari → Permitir → Ajustes → Perfil descargado → Instalar. Después: Ajustes → General → Información → **Ajustes de confianza de certificados** → activa "CA Plataforma Colegio".
+**iPhone / iPad:** abre `http://192.168.0.10/ca.crt` en Safari → Permitir → Ajustes → Perfil descargado → Instalar. Después: Ajustes → General → Información → **Ajustes de confianza de certificados** → activa "CA Plataforma Colegio".
 
 **Mac:** descarga el archivo, ábrelo (se agrega a Llavero), haz doble clic en "CA Plataforma Colegio" → Confiar → "Confiar siempre".
 
@@ -140,14 +140,14 @@ sudo rm /etc/colegio/pki/servidor.crt /etc/colegio/pki/servidor.key
 
 ```bash
 # Explicación: vuelve a correr la preparación, que crea un certificado nuevo con la IP indicada y recarga Nginx
-cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9
+cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.10
 ```
 
 ---
 
 ## 5. Red y firewall
 
-- La IP `192.168.0.9` la entrega el router por **DHCP**. Para que no cambie, se **reserva en el router** para la MAC `00:25:ab:40:1d:78` (se hace en la página de administración del router, sección DHCP / reserva de direcciones). Si la IP cambiara, la plataforma dejaría de abrir en esa dirección y el certificado no coincidiría.
+- La IP `192.168.0.10` la entrega el router por **DHCP**. Para que no cambie, se **reserva en el router** para la MAC del equipo (se ve con `ip link`) (se hace en la página de administración del router, sección DHCP / reserva de direcciones). Si la IP cambiara, la plataforma dejaría de abrir en esa dirección y el certificado no coincidiría.
 - La configuración de red del servidor no se tocó (`/etc/netplan/00-installer-config.yaml`, `dhcp4: true`).
 
 Firewall (UFW):
@@ -299,6 +299,8 @@ sudo tail -n 50 /var/log/nginx/error.log
 
 ### 8.1 Página "plataforma no disponible" en el balanceador
 
+> Desde la mudanza de la sección 10.5, la plataforma corre en el mismo equipo 192.168.0.10 y su sitio `balanceador` queda desactivado (guardado en `sites-available`). Las secciones 8.1 y 8.2 sirven si se vuelve a repartir entre varios equipos.
+
 Cuando el equipo de la plataforma está apagado o sin red, el balanceador (192.168.0.10) muestra [`deploy/nginx/caido.html`](deploy/nginx/caido.html) con la animación, en vez del error de Nginx. Es un solo archivo, con la animación y su reproductor adentro: no depende del servidor caído. Cada 15 segundos revisa si la plataforma volvió y, si volvió, se recarga sola.
 
 Si la plataforma abre pero la API no responde, eso lo resuelve la propia aplicación: muestra la misma animación y se recupera sola.
@@ -362,11 +364,7 @@ Los errores que manda la propia API (por ejemplo, un 503 cuando la base de datos
 
 Sin HTTPS, el navegador no permite el *service worker*, y al abrir o recargar la plataforma sin internet sale su propia página de error (el dinosaurio) en vez del robot. El balanceador usa un certificado firmado por la **misma CA propia** del servidor (sección 4): los equipos que ya confían en ella no tienen que instalar nada más.
 
-Hay dos formas, según dónde esté la CA.
-
-#### Con la CA en el propio balanceador (la que se usa desde diciembre de 2026)
-
-El servidor 192.168.0.9 no está en la red, así que la CA se crea en el balanceador, en `/etc/colegio/pki`, y su llave nunca sale de ahí. Todo lo hace [`deploy/scripts/preparar-https-balanceador.sh`](deploy/scripts/preparar-https-balanceador.sh):
+El servidor anterior (192.168.0.9) no está en la red, así que la CA se crea en el balanceador, en `/etc/colegio/pki`, y su llave nunca sale de ahí. Todo lo hace [`deploy/scripts/preparar-https-balanceador.sh`](deploy/scripts/preparar-https-balanceador.sh):
 
 - crea la CA (solo si no existe) y el certificado para la IP;
 - instala el certificado, `/ca.crt` y la página del robot;
@@ -395,107 +393,58 @@ En el balanceador (pide la contraseña de sudo):
 sed -i 's/\r$//' /tmp/preparar-https-balanceador.sh && sudo bash /tmp/preparar-https-balanceador.sh 192.168.0.10
 ```
 
-Al final debe decir **"Listo: https://192.168.0.10"**. Después se instala la CA en cada equipo y celular desde **http://192.168.0.10/ca.crt**, con los pasos de la sección 4 (cambiando la IP), y se prueba como en el paso 6 de abajo.
+Al final debe decir **"Listo: https://192.168.0.10"**. Después se instala la CA en cada equipo y celular desde **http://192.168.0.10/ca.crt**, con los pasos de la sección 4, y se prueba: `https://192.168.0.10` debe abrir con el candado normal. Para probar el robot sin red, se entra una vez por HTTPS, se desconecta el Wi-Fi y se recarga.
 
-Si más adelante vuelve un servidor de la plataforma, su certificado se puede firmar con esta misma CA, así los equipos no tienen que instalar otra.
+Si más adelante vuelve un servidor de la plataforma, su certificado se puede firmar con esta misma CA, así los equipos no tienen que instalar otra. Con la mudanza de la sección 10.5, `preparar-servidor.sh` usa esta misma CA para el certificado del servidor.
 
-#### Con la CA en el servidor 192.168.0.9
 
-El certificado se firma en el servidor 192.168.0.9, porque ahí está la llave de la CA y esa llave no sale de ahí. Al balanceador solo llegan su certificado, su llave y la parte pública de la CA.
 
-Mientras no todos los equipos tengan la CA instalada, el puerto 80 sigue sirviendo la plataforma por HTTP. Así nadie se queda sin entrar.
+### 8.3 Acceso por internet con Cloudflare Tunnel
 
-**1. En la computadora de desarrollo**, desde la carpeta del proyecto, se sube el script al servidor:
+Para entrar desde cualquier lugar, con el candado normal y sin instalar la CA, la plataforma se publica con un dominio propio a través de **Cloudflare Tunnel**. El programa `cloudflared` corre en el servidor y abre una conexión de salida hacia Cloudflare. No se abre ningún puerto en el firewall de la empresa ni hace falta IP pública. Cloudflare pone el certificado reconocido.
+
+```
+ Persona en internet ──HTTPS──▶ Cloudflare ──túnel──▶ cloudflared (en el servidor) ──▶ Nginx 127.0.0.1:443 ──▶ API y página
+ Persona en la red local ──HTTPS──────────────────────────────────────────────────▶ Nginx 192.168.0.10:443
+```
+
+Requisitos: el servidor ya instalado (sección 10.5) y un dominio en Cloudflare. Lo más simple es comprarlo en el mismo Cloudflare (*Domain Registration*), así ya queda con sus DNS. En los pasos se usa `plataforma.midominio.com`; se cambia por el real.
+
+**1. Crear el túnel**, en el panel de Cloudflare:
+
+1. Zero Trust → Networks → Tunnels → **Create a tunnel**. Los nombres del menú pueden cambiar un poco.
+2. Tipo **Cloudflared**, nombre `colegio`.
+3. En sistema elige **Debian** / 64-bit. Cloudflare muestra los comandos para instalar `cloudflared` y conectarlo. El último lleva un **token: es secreto**, no se comparte ni se guarda en Git.
+4. Esos comandos se pegan en el servidor, por SSH. Al terminar, el panel muestra el conector como **Healthy**.
+
+**2. Publicar la dirección**, en el mismo túnel, pestaña *Public Hostname* → *Add a public hostname*:
+
+| Campo | Valor |
+|---|---|
+| Subdomain | `plataforma` |
+| Domain | `midominio.com` |
+| Service | Type **HTTPS**, URL `localhost:443` |
+| Additional application settings → TLS | **No TLS Verify** activado: el certificado del servidor es de la CA propia y para la IP; la conexión no sale del equipo |
+
+**3. Que la API acepte el dominio.** En la computadora de desarrollo:
 
 ```powershell
-# Explicación: sube el script que firma el certificado a /tmp del servidor de la plataforma
-scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy/scripts/certificado-balanceador.sh tecnoedu@192.168.0.9:/tmp/
+# Explicación: vuelve a correr la preparación con el dominio; solo agrega https://plataforma.midominio.com a CORS_ORIGINS y reinicia la API (lo demás ya existe y se respeta)
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.10 plataforma.midominio.com"
 ```
 
-**2. Se firma el certificado.** El servidor pide la contraseña de sudo de `tecnoedu`:
+**4. Probar** desde un celular con los datos móviles (sin el Wi-Fi de la empresa): `https://plataforma.midominio.com` debe abrir con el candado normal y dejar iniciar sesión.
 
-```powershell
-# Explicación: quita los finales de línea de Windows y firma el certificado para 192.168.0.10 con la CA del servidor
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sed -i 's/\r$//' /tmp/certificado-balanceador.sh && sudo bash /tmp/certificado-balanceador.sh 192.168.0.10"
-```
-
-**3. Se traen los archivos a la computadora**, en una carpeta temporal:
-
-```powershell
-# Explicación: crea una carpeta temporal para los archivos del certificado
-New-Item -ItemType Directory -Force "$env:TEMP\cert-balanceador" | Out-Null
-```
-
-```powershell
-# Explicación: descarga del servidor el certificado, la llave del balanceador y la parte pública de la CA
-scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" "tecnoedu@192.168.0.9:/tmp/certificado-192.168.0.10/*" "$env:TEMP\cert-balanceador\"
-```
-
-```powershell
-# Explicación: borra la copia del servidor; la llave del balanceador no debe quedarse en /tmp
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -rf /tmp/certificado-192.168.0.10 /tmp/certificado-balanceador.sh"
-```
-
-**4. Se suben al balanceador**, junto con el sitio y la página del robot. Se cambia `usuario` por la cuenta del balanceador:
-
-```powershell
-# Explicación: copia a /tmp del balanceador el certificado, la llave, la CA, el sitio de Nginx y la página del robot
-scp "$env:TEMP\cert-balanceador\balanceador.crt" "$env:TEMP\cert-balanceador\balanceador.key" "$env:TEMP\cert-balanceador\colegio-ca.crt" deploy/nginx/balanceador.conf deploy/nginx/caido.html usuario@192.168.0.10:/tmp/
-```
-
-```powershell
-# Explicación: borra de la computadora la copia de la llave del balanceador
-Remove-Item -Recurse -Force "$env:TEMP\cert-balanceador"
-```
-
-**5. En el balanceador:**
+Detalles:
+- **La IP real de cada persona.** Las visitas por el túnel llegan a Nginx desde el propio equipo. [`colegio.conf`](deploy/nginx/colegio.conf) toma la IP real de la cabecera `CF-Connecting-IP`, solo si la conexión viene de `127.0.0.1`. Así los límites de intentos de inicio de sesión son por persona y no para todos a la vez.
+- **Tamaño de las subidas.** El plan gratis de Cloudflare acepta hasta **100 MB por envío**.
+- **Si el servidor se apaga.** Por internet se ve un error de Cloudflare. Quien ya entró antes con ese navegador ve el robot sin conexión (service worker).
+- **El túnel es un servicio** que arranca solo con el equipo:
 
 ```bash
-# Explicación: guarda una copia del sitio actual por si hay que regresar
-sudo cp /etc/nginx/sites-available/balanceador ~/balanceador.respaldo-$(date +%F-%H%M)
+# Explicación: muestra si el túnel está conectado y sus últimos mensajes
+sudo systemctl status cloudflared --no-pager && sudo journalctl -u cloudflared -n 30 --no-pager
 ```
-
-```bash
-# Explicación: instala el certificado y la llave (solo root puede leer la llave) y borra las copias de /tmp
-sudo install -d -m 755 /etc/nginx/ssl/colegio && sudo install -m 644 /tmp/balanceador.crt /etc/nginx/ssl/colegio/balanceador.crt && sudo install -m 600 /tmp/balanceador.key /etc/nginx/ssl/colegio/balanceador.key && rm -f /tmp/balanceador.crt /tmp/balanceador.key
-```
-
-```bash
-# Explicación: deja la CA para descargarla desde http://192.168.0.10/ca.crt y la página del robot para cuando la plataforma no responde
-sudo install -d -m 755 /var/www/colegio-ca /var/www/colegio-caido && sudo install -m 644 /tmp/colegio-ca.crt /var/www/colegio-ca/colegio-ca.crt && sudo install -m 644 /tmp/caido.html /var/www/colegio-caido/caido.html && rm -f /tmp/colegio-ca.crt /tmp/caido.html
-```
-
-```bash
-# Explicación: instala el sitio nuevo sin los finales de línea de Windows
-sed 's/\r$//' /tmp/balanceador.conf | sudo tee /etc/nginx/sites-available/balanceador > /dev/null && rm -f /tmp/balanceador.conf
-```
-
-```bash
-# Explicación: abre el puerto 443 en el firewall (si el firewall está apagado, no cambia nada)
-sudo ufw allow 443/tcp
-```
-
-```bash
-# Explicación: revisa la configuración y, si está bien, la aplica sin cortar conexiones
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-Si `nginx -t` marca error, el sitio anterior se recupera con el respaldo del primer comando:
-
-```bash
-# Explicación: regresa al sitio anterior y lo aplica
-sudo cp ~/balanceador.respaldo-* /etc/nginx/sites-available/balanceador && sudo nginx -t && sudo systemctl reload nginx
-```
-
-Si ya hay varios respaldos, se cambia `balanceador.respaldo-*` por el nombre del más reciente (`ls ~/balanceador.respaldo-*`).
-
-**6. Se prueba** en un equipo que ya tiene la CA: `https://192.168.0.10` debe abrir con el candado normal.
-
-- En los equipos que todavía no la tienen, se instala desde **http://192.168.0.10/ca.crt**, con los mismos pasos de la sección 4 (cambiando la IP).
-- La API ya acepta `https://192.168.0.10` como origen (`CORS_ORIGINS` en `backend/.env`).
-- Para probar el robot sin red: se entra una vez por HTTPS, se desconecta el Wi-Fi y se recarga.
-
-El certificado del balanceador vence a los 825 días, igual que el del servidor. Para renovarlo se repiten los pasos 1 a 5.
 
 ---
 
@@ -550,17 +499,17 @@ sudo systemctl start colegio-api
 
 ```powershell
 # Explicación: en el servidor, junta todos los respaldos en un solo archivo temporal que tecnoedu pueda descargar
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo tar -cf /tmp/respaldos-colegio.tar -C /var/backups colegio && sudo chown tecnoedu /tmp/respaldos-colegio.tar"
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10 "sudo tar -cf /tmp/respaldos-colegio.tar -C /var/backups colegio && sudo chown tecnoedu /tmp/respaldos-colegio.tar"
 ```
 
 ```powershell
 # Explicación: lo descarga al escritorio de esta computadora
-scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9:/tmp/respaldos-colegio.tar "$env:USERPROFILE\Desktop\"
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10:/tmp/respaldos-colegio.tar "$env:USERPROFILE\Desktop\"
 ```
 
 ```powershell
 # Explicación: borra la copia temporal del servidor
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -f /tmp/respaldos-colegio.tar"
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10 "rm -f /tmp/respaldos-colegio.tar"
 ```
 
 El archivo `respaldos-colegio.tar` trae datos personales: guárdalo en un lugar seguro.
@@ -574,12 +523,12 @@ Requisitos: Ubuntu 26.04 recién instalado, con SSH y el usuario `tecnoedu`, y l
 
 ```powershell
 # Explicación: copia la carpeta deploy del proyecto a la carpeta personal de tecnoedu en el servidor (queda en ~/deploy)
-scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.9:~/
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.10:~/
 ```
 
 ```powershell
 # Explicación: corre la preparación en el servidor (paquetes, usuario colegio, carpetas, base y usuario de MySQL, secretos, CA y certificado, Nginx, servicios, respaldo y firewall); pide la contraseña de sudo
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.10"
 ```
 
 El script [`preparar-servidor.sh`](deploy/scripts/preparar-servidor.sh) se puede volver a correr sin dañar nada: respeta la base, las contraseñas y los certificados que ya existan.
@@ -622,6 +571,57 @@ Se usó una vez, el 1 de diciembre de 2026, para llevar la base y los archivos d
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\migrar-datos.ps1
 ```
 
+
+### 10.5 Mudanza a 192.168.0.10 (diciembre de 2026)
+
+El servidor 192.168.0.9 dejó de estar en la red. La plataforma pasa al equipo Ubuntu **192.168.0.10**, que hasta ahora era el balanceador. Tiene el mismo usuario `tecnoedu` y ya tiene la CA propia en `/etc/colegio/pki`. Desde ese momento, ese equipo sirve la plataforma directamente y la computadora de desarrollo ya no tiene que estar encendida. Los scripts `publicar.ps1` y `migrar-datos.ps1` ya apuntan a 192.168.0.10.
+
+Se hace todo seguido, desde la computadora de desarrollo y en la carpeta del proyecto. Entre el paso 3 y el 4 la plataforma queda sin servicio unos minutos.
+
+**1. Autorizar la llave** en el equipo nuevo. Pide la contraseña de `tecnoedu` una sola vez:
+
+```powershell
+# Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario tecnoedu en 192.168.0.10
+Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh tecnoedu@192.168.0.10 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+**2. Copiar la carpeta `deploy`:**
+
+```powershell
+# Explicación: borra una copia anterior de deploy en el servidor, si la hubiera
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10 "rm -rf ~/deploy"
+```
+
+```powershell
+# Explicación: copia la carpeta deploy del proyecto al servidor (queda en ~/deploy)
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.10:~/
+```
+
+**3. Preparar el servidor.** Instala MySQL, Node y el sitio de la plataforma, desactiva el sitio del balanceador y activa el firewall. Pide la contraseña de sudo y tarda unos minutos:
+
+```powershell
+# Explicación: corre la preparación en 192.168.0.10 (si ya tienes el dominio, agrégalo al final, como en la sección 8.3)
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.10"
+```
+
+**4. Publicar la versión.** El último commit en Git:
+
+```powershell
+# Explicación: compila e instala la versión en el servidor
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1
+```
+
+**5. Copiar los datos** de la computadora de desarrollo: base y archivos subidos. La plataforma local tiene que estar encendida y pide la contraseña de sudo:
+
+```powershell
+# Explicación: exporta la base local y los archivos subidos y los importa en el servidor (antes respalda lo que hubiera)
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\migrar-datos.ps1
+```
+
+**6. Probar** `https://192.168.0.10` desde un equipo con la CA instalada: debe abrir con el candado e iniciar sesión con las mismas cuentas de siempre.
+
+Desde aquí, `http://192.168.0.10` redirige a HTTPS. Los equipos sin la CA verán la advertencia hasta instalarla (sección 4), o pueden entrar por el dominio público (sección 8.3).
+
 ---
 
 ## 11. Pendientes de seguridad
@@ -632,7 +632,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\migrar-datos.
   passwd
   ```
 - [x] Quitar el sudo amplio de la instalación: reemplazado por el permiso limitado a publicar versiones (sección 3).
-- [ ] **Reservar la IP** `192.168.0.9` en el router para la MAC `00:25:ab:40:1d:78`.
+- [ ] **Reservar la IP** `192.168.0.10` en el router para la MAC del equipo (se ve con `ip link`).
 - [ ] Copiar los respaldos fuera del servidor de vez en cuando (sección 9.2).
 
 ---
@@ -654,9 +654,9 @@ sudo apt update && sudo apt upgrade
 
 | Síntoma | Qué revisar |
 |---|---|
-| El navegador dice "La conexión no es privada" | Falta instalar la CA en ese equipo (sección 4), o se entró con otra dirección distinta de `https://192.168.0.9` |
+| El navegador dice "La conexión no es privada" | Falta instalar la CA en ese equipo (sección 4), o se entró con otra dirección distinta de `https://192.168.0.10` |
 | La página abre pero no deja iniciar sesión | `systemctl status colegio-api` y `journalctl -u colegio-api -n 50` |
 | "502 Bad Gateway" | La API está detenida: `sudo systemctl restart colegio-api` y revisar su registro |
-| No abre nada desde otros equipos | Que la IP siga siendo `192.168.0.9` (`ip -4 -br addr`) y `sudo ufw status` |
+| No abre nada desde otros equipos | Que la IP siga siendo `192.168.0.10` (`ip -4 -br addr`) y `sudo ufw status` |
 | Falla la subida de archivos grandes | Límite de 110 MB en Nginx (`client_max_body_size`) y de 20 MB por archivo en la API |
 | El disco se llena | `df -h /` y `sudo du -sh /var/backups/colegio /srv/colegio/uploads` |

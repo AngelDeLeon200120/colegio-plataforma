@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Explicación: deja listo un Ubuntu 26.04 recién instalado para la Plataforma Colegio. Se corre UNA vez, con sudo, desde la carpeta deploy:
-#   sudo bash scripts/preparar-servidor.sh 192.168.0.9
+#   sudo bash scripts/preparar-servidor.sh 192.168.0.10 [dominio]
+# Explicación: el dominio es opcional (por ejemplo plataforma.midominio.com, publicado con Cloudflare Tunnel); se puede agregar después volviendo a correr el script.
 # Explicación: se puede volver a correr sin romper nada; lo que ya existe (base, usuario, contraseñas, certificados) se respeta.
 set -euo pipefail
 
-IP=${1:?Indica la IP del servidor, por ejemplo: sudo bash scripts/preparar-servidor.sh 192.168.0.9}
+IP=${1:?Indica la IP del servidor, por ejemplo: sudo bash scripts/preparar-servidor.sh 192.168.0.10}
+DOMINIO=${2:-}
 DEPLOY=$(cd "$(dirname "$0")/.." && pwd)
 
 # Explicación: paquetes oficiales de Ubuntu: Node 22, npm, MySQL 8.4, Nginx y el firewall.
@@ -57,6 +59,11 @@ ENV
   chmod 640 /etc/colegio/api.env
 fi
 
+# Explicación: la API solo acepta peticiones de las direcciones de CORS_ORIGINS; se agregan la IP y el dominio si todavía no están.
+for ORIGEN in "https://$IP" ${DOMINIO:+"https://$DOMINIO"}; do
+  grep -Eq "^CORS_ORIGINS=(.*,)?${ORIGEN//./\\.}(,|$)" /etc/colegio/api.env || sed -i "s#^CORS_ORIGINS=.*#&,$ORIGEN#" /etc/colegio/api.env
+done
+
 # Explicación: base de datos y usuario de la aplicación; el usuario solo entra desde el propio servidor y solo a colegio_saas.
 CLAVE_DB=$(grep '^DB_PASSWORD=' /etc/colegio/api.env | cut -d= -f2-)
 mysql <<SQL
@@ -90,6 +97,8 @@ cd "$DEPLOY"
 install -m 644 nginx/colegio.conf /etc/nginx/sites-available/colegio
 ln -sfn /etc/nginx/sites-available/colegio /etc/nginx/sites-enabled/colegio
 rm -f /etc/nginx/sites-enabled/default
+# Explicación: si este equipo era el balanceador, su sitio se desactiva (queda guardado en sites-available): ahora la plataforma se sirve aquí mismo.
+rm -f /etc/nginx/sites-enabled/balanceador
 nginx -t
 systemctl enable nginx
 systemctl reload nginx || systemctl restart nginx
@@ -115,6 +124,11 @@ ufw default allow outgoing
 ufw allow OpenSSH
 ufw allow 'Nginx Full'
 ufw --force enable
+
+# Explicación: si la API ya estaba corriendo, se reinicia para que tome los cambios de CORS_ORIGINS.
+if systemctl is-active --quiet colegio-api; then
+  systemctl restart colegio-api
+fi
 
 echo
 echo "Servidor preparado. Falta instalar una versión de la aplicación (publicar.ps1) y, si aplica, migrar los datos."

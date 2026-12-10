@@ -12,16 +12,22 @@ DEPLOY=$(cd "$(dirname "$0")/.." && pwd)
 # Explicación: paquetes oficiales de Ubuntu: Node 22, npm, MySQL 8.4, Nginx y el firewall.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq nodejs npm mysql-server nginx ufw openssl
+apt-get install -y -qq nodejs npm mysql-server nginx ufw openssl rsync
 
 # Explicación: usuario del sistema para la API, sin contraseña ni consola; no puede iniciar sesión.
 id colegio >/dev/null 2>&1 || useradd --system --home-dir /srv/colegio --shell /usr/sbin/nologin colegio
+
+# Explicación: usuario del sistema con el que el balanceador se lleva los respaldos cada noche. No tiene contraseña;
+# Explicación: solo entra con la llave del balanceador y solo puede leer /var/backups/colegio (lo limita autorizar-copia-respaldos.sh).
+id colegio-copia >/dev/null 2>&1 || useradd --system --home-dir /var/lib/colegio-copia --create-home --shell /bin/sh colegio-copia
+usermod -p '*' colegio-copia
 
 # Explicación: carpetas de la aplicación. releases guarda cada versión, current apunta a la que está en uso y uploads los archivos subidos.
 install -d -o root -g root -m 755 /srv/colegio /srv/colegio/releases
 install -d -o colegio -g colegio -m 750 /srv/colegio/uploads
 install -d -o root -g colegio -m 750 /etc/colegio
-install -d -o root -g root -m 700 /etc/colegio/pki /var/backups/colegio
+install -d -o root -g root -m 700 /etc/colegio/pki
+install -d -o root -g colegio-copia -m 750 /var/backups/colegio
 install -d -o root -g root -m 755 /var/www/colegio-ca
 
 # Explicación: MySQL solo escucha dentro del servidor (127.0.0.1); se comprueba en lugar de suponerlo.

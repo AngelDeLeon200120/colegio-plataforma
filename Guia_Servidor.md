@@ -454,9 +454,11 @@ sudo systemctl status cloudflared --no-pager && sudo journalctl -u cloudflared -
 - Guarda en `/var/backups/colegio/`:
   - `colegio_saas-AAAAMMDD-HHMM.sql.gz`: la base completa, copiada sin detener la plataforma.
   - `uploads-AAAAMMDD-HHMM.tar.gz`: los archivos subidos.
-- Se conservan **14 días**; los más viejos se borran solos.
+- En el servidor se conservan **3 días**, para no llenar el SSD; los más viejos se borran solos.
+- Cada noche, a las **03:30**, el balanceador (192.168.0.10) se lleva una copia y la guarda **30 días** en su disco de 1 TB (sección 9.3).
+- Solo los pueden leer root y el usuario `colegio-copia`, que es con el que el balanceador se los lleva.
 - Si el servidor estaba apagado a esa hora, el respaldo corre al encender.
-- Los respaldos están en el mismo disco: protegen contra errores (borrar algo por equivocación), no contra que se dañe el disco. Conviene copiarlos a otro lugar de vez en cuando (sección 9.2).
+- Los del servidor protegen contra errores (borrar algo por equivocación). La copia del balanceador protege además contra que se dañe el disco del servidor. Para una copia fuera del edificio, ver la sección 9.2.
 
 ```bash
 # Explicación: hace un respaldo ahora mismo
@@ -513,6 +515,82 @@ ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -
 ```
 
 El archivo `respaldos-colegio.tar` trae datos personales: guárdalo en un lugar seguro.
+
+### 9.3 Copia nocturna al balanceador
+
+El balanceador (192.168.0.10) **trae** los respaldos del servidor cada noche. El servidor no puede entrar al balanceador ni borrar sus copias: si alguien tomara el control del servidor, las copias del balanceador seguirían a salvo.
+
+- En el balanceador, el usuario del sistema `colegio-respaldos` tiene una llave SSH propia, en `/var/lib/colegio-respaldos/.ssh`. La parte privada no sale de ese equipo.
+- En el servidor, esa llave está autorizada para el usuario `colegio-copia`. Solo sirve desde la IP 192.168.0.10 y **solo para leer** `/var/backups/colegio` con rsync (`rrsync -ro`): no abre consola ni puede escribir o borrar.
+- El temporizador `colegio-copia-respaldos.timer` del balanceador corre a las 03:30 de Guatemala (09:30 UTC). Trae solo lo nuevo a `/srv/respaldos-colegio` y borra lo que tenga más de 30 días.
+
+Archivos: [`preparar-copia-respaldos.sh`](deploy/scripts/preparar-copia-respaldos.sh) y [`copiar-respaldos.sh`](deploy/scripts/copiar-respaldos.sh) van en el balanceador; [`autorizar-copia-respaldos.sh`](deploy/scripts/autorizar-copia-respaldos.sh), en el servidor.
+
+**Ponerlo en marcha (una vez).** Todo desde PowerShell en la computadora de desarrollo, en la carpeta del proyecto. Los pasos 1 a 4 se hacen el mismo día, para que la primera copia se lleve también los respaldos de antes.
+
+**1. En el balanceador**: copiar `deploy` y preparar la copia. Pide la contraseña de `tecnoedu` del balanceador y la de sudo:
+
+```powershell
+# Explicación: borra una copia anterior de deploy en el balanceador, si la hubiera
+ssh tecnoedu@192.168.0.10 "rm -rf ~/deploy"
+```
+
+```powershell
+# Explicación: copia la carpeta deploy al balanceador
+scp -r deploy tecnoedu@192.168.0.10:~/
+```
+
+```powershell
+# Explicación: instala la copia nocturna en el balanceador; al final muestra una línea que empieza con ssh-ed25519 (la llave pública)
+ssh -t tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-copia-respaldos.sh 192.168.0.9"
+```
+
+**2. En el servidor**: copiar `deploy` y volver a correr la preparación. Crea el usuario `colegio-copia`, instala rsync y el nuevo respaldo de 3 días, y reinicia la API (unos segundos sin servicio):
+
+```powershell
+# Explicación: borra la copia anterior de deploy en el servidor
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -rf ~/deploy"
+```
+
+```powershell
+# Explicación: copia la carpeta deploy al servidor
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.9:~/
+```
+
+```powershell
+# Explicación: pone al día el servidor (respeta base, contraseñas, certificados y dominio)
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9 tecnoedu.site"
+```
+
+**3. En el servidor**: autorizar la llave del balanceador. Se pega la línea completa del paso 1 en lugar de `LLAVE`, entre las comillas simples:
+
+```powershell
+# Explicación: autoriza la llave del balanceador solo para leer los respaldos, y solo desde 192.168.0.10
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/autorizar-copia-respaldos.sh 'LLAVE' 192.168.0.10"
+```
+
+**4. En el balanceador**: hacer la primera copia ahora y ver el resultado:
+
+```powershell
+# Explicación: corre la copia ahora mismo y muestra sus últimos mensajes
+ssh -t tecnoedu@192.168.0.10 "sudo systemctl start colegio-copia-respaldos; sudo journalctl -u colegio-copia-respaldos -n 5 --no-pager"
+```
+
+Debe terminar con **"Copia lista en /srv/respaldos-colegio: …"**.
+
+**Revisarla después**, en el balanceador:
+
+```bash
+# Explicación: muestra cuándo toca la próxima copia y cuándo fue la última
+systemctl list-timers colegio-copia-respaldos.timer
+```
+
+```bash
+# Explicación: lista las copias guardadas en el balanceador
+sudo ls -lh /srv/respaldos-colegio
+```
+
+Para restaurar desde una copia del balanceador, se sube el archivo al servidor y se siguen los pasos de la sección 9.1.
 
 ---
 
@@ -632,13 +710,15 @@ Debe responder `{"status":"ready"}`. Después se sigue con el túnel (sección 8
 - [x] Quitar el sudo amplio de la instalación: reemplazado por el permiso limitado a publicar versiones (sección 3).
 - [x] **Reservar la IP** `192.168.0.9` en el router (diciembre de 2026, sección 5).
 - [ ] **Cambiar la contraseña de administración del router**: tiene la de fábrica.
-- [ ] Copiar los respaldos fuera del servidor de vez en cuando (sección 9.2).
+- [x] Copia diaria de los respaldos fuera del servidor: al balanceador (sección 9.3).
+- [ ] Una copia fuera del edificio de vez en cuando (sección 9.2).
 
 ---
 
 ## 12. Entorno del servidor
 
-- Paquetes de Ubuntu (sin repositorios externos): `nodejs` 22.22, `npm` 9.2, `mysql-server` 8.4.13, `nginx` 1.28.3, `ufw` 0.36, `openssl` 3.5.
+- Paquetes de Ubuntu: `nodejs` 22.22, `npm` 9.2, `mysql-server` 8.4.13, `nginx` 1.28.3, `ufw` 0.36, `openssl` 3.5, `rsync`.
+- Un repositorio externo: el de Cloudflare (`pkg.cloudflare.com`), solo para `cloudflared` (el túnel, sección 8.3). Se actualiza con el resto de paquetes.
 - No se cambiaron parámetros del kernel ni la zona horaria (UTC).
 - Las actualizaciones de seguridad de Ubuntu las instala `unattended-upgrades`, que viene activo por defecto.
 
@@ -646,6 +726,34 @@ Debe responder `{"status":"ready"}`. Después se sigue con el túnel (sección 8
 # Explicación: instala las actualizaciones pendientes de Ubuntu (después conviene revisar que la plataforma abra)
 sudo apt update && sudo apt upgrade
 ```
+
+### 12.1 Usar todo el disco
+
+Al instalar Ubuntu, el instalador solo usó **100 GB** de cada disco. El resto queda libre dentro del mismo disco (LVM) y se puede sumar **en caliente**, sin reiniciar ni borrar nada:
+
+| Equipo | Disco | Antes | Después (aprox.) |
+|---|---|---|---|
+| Servidor 192.168.0.9 | SSD de 240 GB | 98 GB | ~217 GB |
+| Balanceador 192.168.0.10 | Disco de 1 TB | 98 GB | ~915 GB |
+
+En cada equipo, por SSH:
+
+```bash
+# Explicación: muestra el espacio libre que queda sin usar en el disco (columna VFree)
+sudo vgs
+```
+
+```bash
+# Explicación: agrega todo ese espacio libre a la partición principal y agranda el sistema de archivos al mismo tiempo (-r)
+sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+```
+
+```bash
+# Explicación: confirma el nuevo tamaño (columna Size)
+df -h /
+```
+
+Si `vgs` muestra `VFree` en 0, ya está todo en uso y no hay nada que hacer.
 
 ---
 

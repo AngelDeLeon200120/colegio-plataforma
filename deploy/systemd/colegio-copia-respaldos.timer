@@ -1,0 +1,13 @@
+# Explicación: programa la copia todos los días a las 03:30 hora de Guatemala (09:30 UTC), una hora después del respaldo del servidor.
+# Explicación: si el balanceador estaba apagado a esa hora, la hace al encender (Persistent).
+
+[Unit]
+Description=Copia nocturna de los respaldos de la Plataforma Colegio
+
+[Timer]
+OnCalendar=*-*-* 09:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

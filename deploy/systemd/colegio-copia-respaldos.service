@@ -1,0 +1,19 @@
+# Explicación: trae al balanceador los respaldos del servidor de la plataforma. Va en /etc/systemd/system/colegio-copia-respaldos.service del BALANCEADOR.
+# Explicación: corre con el usuario colegio-respaldos, que solo puede escribir en /srv/respaldos-colegio.
+
+[Unit]
+Description=Copia nocturna de los respaldos de la Plataforma Colegio
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=colegio-respaldos
+Group=colegio-respaldos
+ExecStart=/usr/local/sbin/colegio-copiar-respaldos
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/respaldos-colegio /var/lib/colegio-respaldos
+PrivateTmp=true

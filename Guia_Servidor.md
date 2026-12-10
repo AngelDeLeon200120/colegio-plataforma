@@ -73,6 +73,69 @@ Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh tecnoedu@19
 
 La llave privada (`colegio_server_ed25519`, sin `.pub`) **no se comparte ni se sube a Git**: quien la tenga puede entrar al servidor.
 
+### Entrar desde fuera de la red del colegio
+
+Desde otra red (la casa, otro colegio) la IP 192.168.0.9 no se alcanza. Para administrar el servidor desde fuera se usa el mismo túnel de Cloudflare, con la dirección **ssh.tecnoedu.site** protegida por **Cloudflare Access**. No se abre ningún puerto del router.
+
+Para entrar se necesitan dos cosas a la vez:
+1. Iniciar sesión en Cloudflare Access con un correo autorizado. Cloudflare manda un código a ese correo.
+2. La llave SSH de siempre.
+
+Sin las dos, no se llega al servidor.
+
+**Configuración en Cloudflare (una vez).** El orden importa: primero la protección (Access), después la dirección. Así ssh.tecnoedu.site nunca queda abierta sin protección.
+
+1. **Access.** Zero Trust → *Access controls* → **Applications** → *Add an application* → **Self-hosted**:
+   - Application name: `SSH servidor colegio`
+   - Public hostname: subdomain `ssh`, domain `tecnoedu.site`
+   - Session duration: `24 hours`
+   - Policy: nombre `Solo administradores`, Action **Allow**, *Include* → **Emails** → el correo o los correos de quienes administran.
+   - Login method: **One-time PIN** (código al correo).
+   - Guardar.
+2. **Ruta en el túnel.** *Networks* → **Tunnels** → `colegio` → **Routes** → *Add route* → **Published application**:
+   - Subdomain `ssh`, Domain `tecnoedu.site`
+   - Service URL: `ssh://localhost:22`
+   - Add route.
+
+**En cada computadora que vaya a entrar desde fuera (una vez):**
+
+```powershell
+# Explicación: instala cloudflared desde el repositorio oficial de winget (se salta si ya está instalado)
+winget install --id Cloudflare.cloudflared
+```
+
+```powershell
+# Explicación: agrega el nombre colegio-remoto a la configuración de SSH de esta computadora (desde la carpeta del proyecto, en una ventana nueva de PowerShell)
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\configurar-acceso-remoto.ps1
+```
+
+La llave `colegio_server_ed25519` tiene que estar también en la carpeta `.ssh` de esa computadora.
+
+**Uso.** `colegio-remoto` reemplaza a `192.168.0.9`. La primera vez de cada día se abre el navegador para pedir el código de Cloudflare.
+
+```powershell
+# Explicación: abre una consola en el servidor desde cualquier red
+ssh colegio-remoto
+```
+
+```powershell
+# Explicación: publica una versión desde fuera de la red
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 -Servidor tecnoedu@colegio-remoto
+```
+
+En los demás comandos de esta guía se cambia `-i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9` por `colegio-remoto`. Por ejemplo, `scp archivo colegio-remoto:/tmp/`.
+
+**TablePlus desde fuera.** Primero se abre el túnel local y se deja esa ventana abierta mientras se usa TablePlus:
+
+```powershell
+# Explicación: abre en esta computadora el puerto 2222, que lleva al SSH del servidor por Cloudflare
+cloudflared access tcp --hostname ssh.tecnoedu.site --url 127.0.0.1:2222
+```
+
+En la conexión de TablePlus (sección 6), en la parte SSH, se usa Server `127.0.0.1` y Port `2222`. Lo demás queda igual.
+
+**Quitar el acceso** (por ejemplo, si se pierde una computadora): en *Access controls → Applications → SSH servidor colegio* se quita ese correo de la política. Si la llave SSH estaba en esa computadora, también se cambia la llave del servidor.
+
 ### Secretos
 - La **contraseña de la base** (`DB_PASSWORD`) y la **clave de las sesiones** (`JWT_ACCESS_SECRET`) se generan al azar en el propio servidor (script `preparar-servidor.sh`) y solo están en `/etc/colegio/api.env`. No están en Git, ni en scripts, ni se muestran en pantalla.
 - MySQL `root` entra solo desde el servidor y con `sudo` (autenticación por socket), sin contraseña guardada en ningún lado.
@@ -183,7 +246,7 @@ sudo mysql colegio_saas
 
 ### Consultar la base desde la computadora (TablePlus, solo lectura)
 
-MySQL no está abierto a la red. Para verlo desde la computadora, TablePlus entra primero al servidor por SSH y desde ahí se conecta a MySQL. Se usa el usuario `consulta`, que **solo puede leer**: un error en TablePlus no puede cambiar ni borrar nada de la plataforma. Solo funciona dentro de la red del colegio (SSH no pasa por tecnoedu.site).
+MySQL no está abierto a la red. Para verlo desde la computadora, TablePlus entra primero al servidor por SSH y desde ahí se conecta a MySQL. Se usa el usuario `consulta`, que **solo puede leer**: un error en TablePlus no puede cambiar ni borrar nada de la plataforma. Dentro de la red del colegio entra directo. Desde fuera, ver "Entrar desde fuera de la red del colegio" (sección 3).
 
 **1. Crear el usuario (una vez).** Desde PowerShell, en la carpeta del proyecto. Pide la contraseña de sudo y al final muestra la contraseña del usuario `consulta` **una sola vez**:
 

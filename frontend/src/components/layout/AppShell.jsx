@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import {
   Award,
@@ -192,6 +192,16 @@ export function AppShell() {
   const navigation = premium ? allowed : [...allowed.filter((item) => !isPremiumPage(item.to)), ...allowed.filter((item) => isPremiumPage(item.to))];
   const isActive = ({ to, end, alsoActive }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)) || Boolean(alsoActive?.(pathname));
 
+  const itemRefs = useRef(new Map());
+  const [clickedTo, setClickedTo] = useState(null);
+  useEffect(() => setClickedTo(null), [pathname]);
+  const activeTo = clickedTo ?? navigation.find(isActive)?.to ?? null;
+  const [pill, setPill] = useState(null);
+  useLayoutEffect(() => {
+    const element = premium && activeTo ? itemRefs.current.get(activeTo) : null;
+    setPill((previous) => (element ? { top: element.offsetTop, height: element.offsetHeight, animate: Boolean(previous) } : null));
+  }, [premium, activeTo, navigation.length]);
+
   const toggleMenu = () => (window.matchMedia('(min-width: 768px)').matches ? setCollapsed((value) => !value) : setMobileOpen((value) => !value));
 
   return (
@@ -229,28 +239,44 @@ export function AppShell() {
             collapsed ? 'md:w-[72px]' : 'md:w-72',
           )}
         >
-          <nav className="flex-1 space-y-0.5 py-2 pr-3">
+          <nav className="relative flex-1 space-y-0.5 py-2 pr-3">
+            {premium && pill && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute right-3 left-0 rounded-r-full border border-l-0 border-emerald-300/30 bg-gradient-to-r from-emerald-400/25 via-white/10 to-white/5 backdrop-blur-md',
+                  'shadow-[inset_3px_0_0_#34d399,inset_0_1px_0_rgba(255,255,255,0.18),0_0_22px_rgba(52,211,153,0.45)]',
+                  pill.animate && 'transition-[top,height] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none',
+                )}
+                style={{ top: pill.top, height: pill.height }}
+              />
+            )}
             {navigation.map((item) => {
               const locked = !premium && isPremiumPage(item.to);
+              const glowing = premium && activeTo === item.to;
               return (
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  onClick={() => premium && setClickedTo(item.to)}
+                  ref={(element) => {
+                    if (element) itemRefs.current.set(item.to, element);
+                    else itemRefs.current.delete(item.to);
+                  }}
                   title={locked ? `${item.label}: disponible en el plan Premium` : collapsed ? item.label : undefined}
                   className={cn(
-                    'flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium transition-colors',
+                    'relative flex h-12 items-center gap-5 rounded-r-full pr-4 pl-6 text-sm font-medium transition-colors',
                     locked
                       ? cn('text-zinc-400 hover:bg-zinc-50', isActive(item) && 'bg-zinc-100')
                       : premium
-                        ? cn(
-                            'text-[#d9e3dc] hover:bg-white/5',
-                            isActive(item) && 'bg-[#e2b25c]/15 text-[#f3d48f] shadow-[inset_3px_0_0_#e2b25c] hover:bg-[#e2b25c]/20',
-                          )
+                        ? cn('text-[#d9e3dc]', glowing ? 'text-white' : 'hover:bg-white/5 hover:text-white')
                         : cn('text-zinc-700 hover:bg-zinc-100', isActive(item) && 'bg-brand-50 text-brand-700 hover:bg-brand-100'),
                   )}
                 >
                   <span className="relative shrink-0">
-                    <item.icon className="size-5" />
+                    <item.icon
+                      className={cn('size-5 transition-[color,filter] duration-300', glowing && 'text-emerald-300 drop-shadow-[0_0_6px_rgba(52,211,153,0.9)]')}
+                    />
                     {collapsed && badges[item.to] > 0 && <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500 max-md:hidden" />}
                   </span>
                   <span className={cn('flex-1 truncate', collapsed && 'md:hidden')}>{item.label}</span>

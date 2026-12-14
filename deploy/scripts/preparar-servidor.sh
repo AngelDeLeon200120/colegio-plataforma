@@ -115,7 +115,7 @@ install -m 750 scripts/respaldo.sh /usr/local/sbin/colegio-respaldo
 install -m 755 scripts/instalar-version.sh /usr/local/sbin/colegio-instalar-version
 
 # Explicación: el usuario que publica (quien corrió este script con sudo) puede instalar versiones sin contraseña; solo ese comando, nada más.
-PUBLICADOR=${SUDO_USER:-tecnoedu}
+PUBLICADOR=${SUDO_USER:-edu}
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/colegio-instalar-version\n' "$PUBLICADOR" > /etc/sudoers.d/90-colegio-publicar.tmp
 chmod 440 /etc/sudoers.d/90-colegio-publicar.tmp
 visudo -cf /etc/sudoers.d/90-colegio-publicar.tmp

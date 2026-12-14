@@ -11,11 +11,11 @@ Los archivos de configuración y los scripts están en la carpeta [`deploy/`](de
 | Dato | Valor |
 |---|---|
 | Sistema | Ubuntu 26.04.1 LTS (kernel 7.0), servidor físico |
-| Equipo | HP Compaq, 2 núcleos, 3 GB de RAM, SSD Lexar de 240 GB; Ubuntu usa 100 GB del disco y el resto se puede sumar |
-| Nombre | `tecnoedu` |
-| Red | IP `192.168.0.9/24` reservada en el router para la MAC `00:25:ab:40:1d:78`, puerta de enlace `192.168.0.1` |
-| Dirección de la plataforma | **https://192.168.0.9** dentro de la red; **https://tecnoedu.site** por internet (sección 8.3) |
-| Usuario para administrar | `tecnoedu` (entra por SSH con llave) |
+| Equipo | Disco de 1 TB (desde diciembre de 2026; antes, el HP Compaq con SSD de 240 GB en 192.168.0.9) |
+| Nombre | `edu` |
+| Red | IP fija `192.168.0.5/24`: reservada en el router para su MAC y fijada en Ubuntu (sección 5), puerta de enlace `192.168.0.1` |
+| Dirección de la plataforma | **https://192.168.0.5** dentro de la red; **https://tecnoedu.site** por internet (sección 8.3) |
+| Usuario para administrar | `edu` (entra por SSH con llave) |
 | Zona horaria del sistema | UTC (la plataforma calcula las horas con la zona del colegio, America/Guatemala) |
 
 ### Cómo encajan las piezas
@@ -61,14 +61,14 @@ Desde la computadora de administración se entra con una llave SSH propia de est
 
 ```powershell
 # Explicación: abre una consola en el servidor usando la llave colegio_server_ed25519 (está en la carpeta .ssh de tu usuario de Windows)
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5
 ```
 
 Para autorizar la llave en un servidor nuevo (se escribe la contraseña del servidor una sola vez):
 
 ```powershell
-# Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario tecnoedu
-Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh tecnoedu@192.168.0.9 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+# Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario edu
+Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh edu@192.168.0.5 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 ```
 
 La llave privada (`colegio_server_ed25519`, sin `.pub`) **no se comparte ni se sube a Git**: quien la tenga puede entrar al servidor.
@@ -120,10 +120,10 @@ ssh colegio-remoto
 
 ```powershell
 # Explicación: publica una versión desde fuera de la red
-powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 -Servidor tecnoedu@colegio-remoto
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 -Servidor edu@colegio-remoto
 ```
 
-En los demás comandos de esta guía se cambia `-i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9` por `colegio-remoto`. Por ejemplo, `scp archivo colegio-remoto:/tmp/`.
+En los demás comandos de esta guía se cambia `-i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5` por `colegio-remoto`. Por ejemplo, `scp archivo colegio-remoto:/tmp/`.
 
 **TablePlus desde fuera.** TablePlus para Windows no acepta bien la llave ed25519 (pide una passphrase que no existe), así que el túnel lo hace el SSH de Windows. Se abre esta ventana y se deja abierta mientras se usa TablePlus:
 
@@ -151,12 +151,12 @@ sudo cat /etc/colegio/api.env
 Si cambias algo en ese archivo, reinicia la API (sección 7).
 
 ### sudo
-- `sudo` pide la contraseña de `tecnoedu` para todo, **salvo un comando**: `/usr/local/sbin/colegio-instalar-version`, el instalador de versiones. Así `publicar.ps1` funciona sin contraseña.
+- `sudo` pide la contraseña de `edu` para todo, **salvo un comando**: `/usr/local/sbin/colegio-instalar-version`, el instalador de versiones. Así `publicar.ps1` funciona sin contraseña.
 - El permiso está en `/etc/sudoers.d/90-colegio-publicar` y lo crea `preparar-servidor.sh`. Quien tenga la llave SSH puede publicar versiones, y una versión puede traer cualquier código, así que **la llave privada debe cuidarse** como una contraseña de administrador.
 - Durante la instalación inicial (1 de diciembre de 2026) existió un permiso temporal amplio (`/etc/sudoers.d/90-colegio-deploy`); ya se borró.
 
 ```bash
-# Explicación: muestra qué puede hacer tecnoedu con sudo
+# Explicación: muestra qué puede hacer edu con sudo
 sudo -l
 ```
 
@@ -177,7 +177,7 @@ El certificado se descarga desde **http://192.168.0.9/ca.crt** (por HTTP, a prop
 
 ```powershell
 # Explicación: descarga el certificado de la CA del servidor
-Invoke-WebRequest http://192.168.0.9/ca.crt -OutFile "$env:TEMP\colegio-ca.crt"
+Invoke-WebRequest http://192.168.0.5/ca.crt -OutFile "$env:TEMP\colegio-ca.crt"
 ```
 
 ```powershell
@@ -203,15 +203,27 @@ sudo rm /etc/colegio/pki/servidor.crt /etc/colegio/pki/servidor.key
 
 ```bash
 # Explicación: vuelve a correr la preparación, que crea un certificado nuevo con la IP indicada y recarga Nginx
-cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9
+cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.5
 ```
 
 ---
 
 ## 5. Red y firewall
 
-- La IP `192.168.0.9` la entrega el router por **DHCP**. Para que no cambie, está **reservada en el router** para la MAC `00:25:ab:40:1d:78`. El router es un ARRIS TG2482A de Tigo (http://192.168.0.1): LAN Setup → Client List → *Reserved IP Client List*. Ahí también está reservada la 192.168.0.10 del balanceador (MAC `00:21:70:6e:d9:d6`). La IP llegó a cambiar sola a .11 en diciembre de 2026 por no estar reservada. Si la IP cambiara, la plataforma dejaría de abrir en esa dirección y el certificado no coincidiría.
-- La configuración de red del servidor no se tocó (`/etc/netplan/00-installer-config.yaml`, `dhcp4: true`).
+- La IP `192.168.0.5` está fija de dos maneras, para que no cambie aunque el router se reinicie o se cambie:
+  1. **En el router**, reservada para la MAC del servidor. El router es un ARRIS TG2482A de Tigo (http://192.168.0.1): LAN Setup → Client List → *Reserved IP Client List*. Ahí también está reservada la 192.168.0.10 del balanceador (MAC `00:21:70:6e:d9:d6`).
+  2. **En Ubuntu**, con [`fijar-ip.sh`](deploy/scripts/fijar-ip.sh). Escribe `/etc/netplan/90-ip-fija.yaml` (IP, puerta de enlace `192.168.0.1` y DNS), que manda sobre el `dhcp4: true` del instalador. Solo la fija si el equipo ya tiene esa IP, y al final comprueba que haya salida a internet.
+- Por qué las dos: el servidor anterior (.9) solo dependía del DHCP y en diciembre de 2026 el router le cambió la IP a .11. Si la IP cambiara, la plataforma dejaría de abrir en esa dirección y el certificado no coincidiría.
+
+```bash
+# Explicación: en el servidor, desde la carpeta deploy: deja fija la IP 192.168.0.5 y muestra la MAC (para reservarla en el router)
+cd ~/deploy && sudo bash scripts/fijar-ip.sh 192.168.0.5
+```
+
+```bash
+# Explicación: si algún día hay que volver a la IP automática del router
+sudo rm /etc/netplan/90-ip-fija.yaml && sudo netplan apply
+```
 
 Firewall (UFW):
 
@@ -252,12 +264,12 @@ MySQL no está abierto a la red. Para verlo desde la computadora, TablePlus entr
 
 ```powershell
 # Explicación: copia el script al servidor
-scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy/scripts/usuario-consulta.sh tecnoedu@192.168.0.9:/tmp/
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy/scripts/usuario-consulta.sh edu@192.168.0.5:/tmp/
 ```
 
 ```powershell
 # Explicación: crea el usuario de solo lectura y borra el script de /tmp
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo bash /tmp/usuario-consulta.sh; rm -f /tmp/usuario-consulta.sh"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "sudo bash /tmp/usuario-consulta.sh; rm -f /tmp/usuario-consulta.sh"
 ```
 
 Si se pierde la contraseña, se vuelve a ver con `sudo cat /etc/colegio/consulta.env` en el servidor. También se puede volver a correr el script, que genera una nueva y deja de servir la anterior.
@@ -271,8 +283,8 @@ Si se pierde la contraseña, se vuelve a ver con `sudo cat /etc/colegio/consulta
 | User / Password | `consulta` / la contraseña del paso 1 |
 | Database | `colegio_saas` |
 | **Over SSH** | activado |
-| Server / Port | `192.168.0.9` / `22` |
-| User | `tecnoedu` |
+| Server / Port | `192.168.0.5` / `22` |
+| User | `edu` |
 | Use SSH key | activado; *Import a private key* → `C:\Users\<tu usuario>\.ssh\colegio_server_ed25519` (el archivo **sin** `.pub`) |
 
 Con **Test** debe salir todo en verde; luego **Connect**. Para cambiar datos de verdad se usa la plataforma, o `sudo mysql colegio_saas` en el servidor con mucho cuidado y después de un respaldo (`sudo colegio-respaldo`).
@@ -529,7 +541,7 @@ Requisitos: el servidor ya puesto al día (sección 10.5) y un dominio en Cloudf
 
 ```powershell
 # Explicación: vuelve a correr la preparación con el dominio; solo agrega https://tecnoedu.site a CORS_ORIGINS y reinicia la API (lo demás ya existe y se respeta)
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9 tecnoedu.site"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.5 tecnoedu.site"
 ```
 
 **4. Probar** desde un celular con los datos móviles (sin el Wi-Fi de la empresa): `https://tecnoedu.site` debe abrir con el candado normal y dejar iniciar sesión.
@@ -599,18 +611,18 @@ sudo systemctl start colegio-api
 ### 9.2 Copiar los respaldos a la computadora
 
 ```powershell
-# Explicación: en el servidor, junta todos los respaldos en un solo archivo temporal que tecnoedu pueda descargar
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo tar -cf /tmp/respaldos-colegio.tar -C /var/backups colegio && sudo chown tecnoedu /tmp/respaldos-colegio.tar"
+# Explicación: en el servidor, junta todos los respaldos en un solo archivo temporal que edu pueda descargar
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "sudo tar -cf /tmp/respaldos-colegio.tar -C /var/backups colegio && sudo chown edu /tmp/respaldos-colegio.tar"
 ```
 
 ```powershell
 # Explicación: lo descarga al escritorio de esta computadora
-scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9:/tmp/respaldos-colegio.tar "$env:USERPROFILE\Desktop\"
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5:/tmp/respaldos-colegio.tar "$env:USERPROFILE\Desktop\"
 ```
 
 ```powershell
 # Explicación: borra la copia temporal del servidor
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -f /tmp/respaldos-colegio.tar"
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "rm -f /tmp/respaldos-colegio.tar"
 ```
 
 El archivo `respaldos-colegio.tar` trae datos personales: guárdalo en un lugar seguro.
@@ -641,31 +653,31 @@ scp -r deploy tecnoedu@192.168.0.10:~/
 
 ```powershell
 # Explicación: instala la copia nocturna en el balanceador; al final muestra una línea que empieza con ssh-ed25519 (la llave pública)
-ssh -t tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-copia-respaldos.sh 192.168.0.9"
+ssh -t tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-copia-respaldos.sh 192.168.0.5"
 ```
 
 **2. En el servidor**: copiar `deploy` y volver a correr la preparación. Crea el usuario `colegio-copia`, instala rsync y el nuevo respaldo de 3 días, y reinicia la API (unos segundos sin servicio):
 
 ```powershell
 # Explicación: borra la copia anterior de deploy en el servidor
-ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -rf ~/deploy"
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "rm -rf ~/deploy"
 ```
 
 ```powershell
 # Explicación: copia la carpeta deploy al servidor
-scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.9:~/
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy edu@192.168.0.5:~/
 ```
 
 ```powershell
 # Explicación: pone al día el servidor (respeta base, contraseñas, certificados y dominio)
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9 tecnoedu.site"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.5 tecnoedu.site"
 ```
 
 **3. En el servidor**: autorizar la llave del balanceador. Se pega la línea completa del paso 1 en lugar de `LLAVE`, entre las comillas simples:
 
 ```powershell
 # Explicación: autoriza la llave del balanceador solo para leer los respaldos, y solo desde 192.168.0.10
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/autorizar-copia-respaldos.sh 'LLAVE' 192.168.0.10"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/autorizar-copia-respaldos.sh 'LLAVE' 192.168.0.10"
 ```
 
 **4. En el balanceador**: hacer la primera copia ahora y ver el resultado:
@@ -696,16 +708,16 @@ Para restaurar desde una copia del balanceador, se sube el archivo al servidor y
 ## 10. Instalar desde cero y publicar versiones
 
 ### 10.1 Preparar un servidor nuevo (una sola vez)
-Requisitos: Ubuntu 26.04 recién instalado, con SSH y el usuario `tecnoedu`, y la llave autorizada (sección 3).
+Requisitos: Ubuntu 26.04 recién instalado, con SSH y el usuario `edu`, y la llave autorizada (sección 3).
 
 ```powershell
-# Explicación: copia la carpeta deploy del proyecto a la carpeta personal de tecnoedu en el servidor (queda en ~/deploy)
-scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy tecnoedu@192.168.0.9:~/
+# Explicación: copia la carpeta deploy del proyecto a la carpeta personal de edu en el servidor (queda en ~/deploy)
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy edu@192.168.0.5:~/
 ```
 
 ```powershell
 # Explicación: corre la preparación en el servidor (paquetes, usuario colegio, carpetas, base y usuario de MySQL, secretos, CA y certificado, Nginx, servicios, respaldo y firewall); pide la contraseña de sudo
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.9"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.5"
 ```
 
 El script [`preparar-servidor.sh`](deploy/scripts/preparar-servidor.sh) se puede volver a correr sin dañar nada: respeta la base, las contraseñas y los certificados que ya existan.
@@ -796,6 +808,88 @@ ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "curl
 ```
 
 Debe responder `{"status":"ready"}`. Después se sigue con el túnel (sección 8.3).
+
+### 10.6 Cambio al servidor de 1 TB en 192.168.0.5 (diciembre de 2026)
+
+La plataforma pasa del HP Compaq (`tecnoedu@192.168.0.9`, SSD de 240 GB) al equipo `edu@192.168.0.5`, con disco de 1 TB. Los datos salen del respaldo del servidor .9, así que se llevan tal como están en producción. Todo se corre desde la computadora de desarrollo, en la carpeta del proyecto y dentro de la red del colegio.
+
+**1. Llave SSH en el servidor nuevo.** Pide la contraseña de `edu` una sola vez:
+
+```powershell
+# Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario edu
+Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh edu@192.168.0.5 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+**2. Copiar `deploy` y fijar la IP** (sección 5). Pide la contraseña de sudo:
+
+```powershell
+# Explicación: copia la carpeta deploy del proyecto al servidor nuevo (queda en ~/deploy)
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy edu@192.168.0.5:~/
+```
+
+```powershell
+# Explicación: deja fija la IP 192.168.0.5 en Ubuntu y muestra la MAC
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/fijar-ip.sh 192.168.0.5"
+```
+
+Con la MAC que muestra, se reserva la 192.168.0.5 en el router (sección 5).
+
+**3. Preparar el servidor** con la IP y el dominio. Pide la contraseña de sudo:
+
+```powershell
+# Explicación: instala paquetes, base, secretos, CA y certificado, Nginx, servicios, respaldo y firewall
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.5 tecnoedu.site"
+```
+
+**4. Publicar la versión actual** en el servidor nuevo:
+
+```powershell
+# Explicación: compila e instala el último commit en 192.168.0.5
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 -Servidor edu@192.168.0.5
+```
+
+**5. Llevar los datos.** Desde aquí la plataforma deja de estar disponible unos minutos. En el servidor viejo se detiene la API y se hace un respaldo; ese respaldo pasa por esta computadora al servidor nuevo. Pide la contraseña de sudo de cada servidor:
+
+```powershell
+# Explicación: en el servidor viejo detiene la API (nadie escribe más), respalda y deja el último respaldo en /tmp para descargarlo
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo systemctl stop colegio-api && sudo colegio-respaldo && d=/var/backups/colegio && b=`$(sudo ls -1t `$d | grep '^colegio_saas-' | head -1) && u=`$(sudo ls -1t `$d | grep '^uploads-' | head -1) && sudo cp `$d/`$b /tmp/base.sql.gz && sudo cp `$d/`$u /tmp/uploads.tar.gz && sudo chown tecnoedu /tmp/base.sql.gz /tmp/uploads.tar.gz"
+```
+
+```powershell
+# Explicación: trae el respaldo a esta computadora, lo sube al servidor nuevo y lo borra de /tmp del viejo
+scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9:/tmp/base.sql.gz tecnoedu@192.168.0.9:/tmp/uploads.tar.gz "$env:TEMP"; scp -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" "$env:TEMP\base.sql.gz" "$env:TEMP\uploads.tar.gz" edu@192.168.0.5:/tmp/; ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "rm -f /tmp/base.sql.gz /tmp/uploads.tar.gz"
+```
+
+```powershell
+# Explicación: en el servidor nuevo carga la base y los archivos, les devuelve su dueño, enciende la API y borra las copias temporales
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "sudo systemctl stop colegio-api; gunzip -c /tmp/base.sql.gz | sudo mysql --default-character-set=utf8mb4 colegio_saas && sudo rm -rf /srv/colegio/uploads && sudo tar -xzf /tmp/uploads.tar.gz -C /srv/colegio && sudo chown -R colegio:colegio /srv/colegio/uploads && sudo chmod 750 /srv/colegio/uploads && sudo systemctl start colegio-api && rm -f /tmp/base.sql.gz /tmp/uploads.tar.gz && sleep 3 && curl -s http://127.0.0.1:4000/api/v1/ready"
+```
+
+Debe terminar con `{"status":"ready"}`. Después se borran las copias de esta computadora:
+
+```powershell
+# Explicación: borra el respaldo descargado (trae datos personales)
+Remove-Item "$env:TEMP\base.sql.gz", "$env:TEMP\uploads.tar.gz"
+```
+
+**6. Mover el túnel de Cloudflare.** Primero se apaga en el servidor viejo; si los dos quedaran conectados, Cloudflare repartiría las visitas entre ambos:
+
+```powershell
+# Explicación: apaga el túnel del servidor viejo y evita que vuelva a encenderse al reiniciar
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" tecnoedu@192.168.0.9 "sudo systemctl disable --now cloudflared"
+```
+
+En el panel de Cloudflare: Zero Trust → Networks → Tunnels → `colegio` → **Configure**. Ahí aparece el comando para instalar el conector en Debian, con el token del mismo túnel. Se pega en el servidor nuevo (`ssh edu@192.168.0.5`). El token es secreto: no se comparte ni se guarda en Git. Las direcciones publicadas (`tecnoedu.site` y `ssh.tecnoedu.site`) no cambian, porque son del túnel y no del equipo. En el panel, el conector viejo debe quedar caído y el nuevo como **Healthy**.
+
+**7. Entrar desde fuera** con el usuario nuevo: en `~/.ssh/config` de esta computadora, el bloque `Host colegio-remoto` cambia `User tecnoedu` por `User edu`.
+
+**8. Probar:**
+- `https://tecnoedu.site` desde un celular con datos móviles: debe abrir e iniciar sesión. Todos vuelven a iniciar sesión una vez, porque la clave de las sesiones es nueva.
+- `https://192.168.0.5` dentro de la red: el servidor nuevo tiene **su propia CA**, así que en los equipos que usaban la de la .9 hay que instalar la nueva desde `http://192.168.0.5/ca.crt` (sección 4).
+
+**Después:**
+- La copia nocturna del balanceador (sección 9.3) sigue apuntando a la .9: se vuelve a correr `preparar-copia-respaldos.sh 192.168.0.5` en el balanceador y `autorizar-copia-respaldos.sh` en el servidor nuevo.
+- El servidor .9 queda apagado, de reserva, con sus datos hasta comprobar que todo funciona en la .5.
 
 ---
 

@@ -1,7 +1,7 @@
 ﻿# Explicación: prepara ESTA computadora para entrar al servidor desde fuera de la red del colegio, por Cloudflare Tunnel + Cloudflare Access.
 # Explicación: agrega a ~/.ssh/config el nombre "colegio-remoto"; después se usa igual que la IP, por ejemplo:
 #   ssh colegio-remoto
-#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 -Servidor tecnoedu@colegio-remoto
+#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\scripts\publicar.ps1 -Servidor edu@colegio-remoto
 # Explicación: requiere cloudflared instalado (winget install --id Cloudflare.cloudflared). Se puede volver a correr sin duplicar nada.
 param(
   [string]$Dominio = 'ssh.tecnoedu.site',
@@ -41,7 +41,7 @@ $bloque = @"
 
 Host $Alias
   HostName $Dominio
-  User tecnoedu
+  User edu
   IdentityFile ~/.ssh/colegio_server_ed25519
   IdentitiesOnly yes
   ProxyCommand $corto access ssh --hostname %h

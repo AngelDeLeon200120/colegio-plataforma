@@ -18,6 +18,7 @@ const schema = z.object({
   REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
 
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  RATE_LIMIT_EXEMPT_IPS: z.string().default(''),
   UPLOADS_DIR: z.string().default('uploads'),
   REMINDER_INTERVAL_HOURS: z.coerce.number().int().positive().default(24),
   // En varias réplicas puede quedar activo en todas: job_runs evita ejecuciones dobles
@@ -39,4 +40,5 @@ export const env = Object.freeze({
   ...parsed.data,
   isProd: parsed.data.NODE_ENV === 'production',
   corsOrigins: parsed.data.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean),
+  rateLimitExemptIps: new Set(parsed.data.RATE_LIMIT_EXEMPT_IPS.split(',').map((ip) => ip.trim()).filter(Boolean)),
 });

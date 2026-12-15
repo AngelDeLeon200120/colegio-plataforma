@@ -1,4 +1,5 @@
 import { rateLimit } from 'express-rate-limit';
+import { env } from '../../config/env.js';
 import { AppError } from '../errors/AppError.js';
 
 const tooMany = (req, res, next) =>
@@ -7,6 +8,7 @@ const tooMany = (req, res, next) =>
 export const apiLimiter = rateLimit({
   windowMs: 60_000,
   limit: 300,
+  skip: (req) => env.rateLimitExemptIps.has(req.ip),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   handler: tooMany,

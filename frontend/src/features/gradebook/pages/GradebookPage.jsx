@@ -99,7 +99,7 @@ function Sheet({ courseId, sheet, sheetKey }) {
           </span>
         )}
         {!sheet.readOnly && (
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
             <Button
               size="sm"
               onClick={openImprove}

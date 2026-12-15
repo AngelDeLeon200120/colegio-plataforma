@@ -82,13 +82,13 @@ export function DuplicateActivityDialog({ activities, onClose }) {
       description="Cópiala en otras secciones que das."
       footer={
         <>
-          <Button onClick={onClose} disabled={duplicate.isPending}>
+          <Button className="max-sm:flex-1" onClick={onClose} disabled={duplicate.isPending}>
             Cancelar
           </Button>
-          <Button onClick={() => run(false)} disabled={!canRun}>
+          <Button className="max-sm:flex-1" onClick={() => run(false)} disabled={!canRun}>
             Duplicar como borrador
           </Button>
-          <Button variant="primary" onClick={() => run(true)} disabled={!canRun} loading={duplicate.isPending}>
+          <Button className="max-sm:flex-1" variant="primary" onClick={() => run(true)} disabled={!canRun} loading={duplicate.isPending}>
             Duplicar y publicar
           </Button>
         </>

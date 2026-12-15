@@ -280,10 +280,10 @@ export function StaffChatPage() {
                   </p>
                 )}
                 <div className={cn('group flex gap-2.5', mine && 'flex-row-reverse', !grouped && 'mt-3')}>
-                  <span className="w-8 shrink-0">
+                  <span className={cn('w-8 shrink-0', mine && 'max-sm:hidden')}>
                     {!grouped && !mine && <Avatar firstName={message.author.firstName} lastName={message.author.lastName} size="sm" />}
                   </span>
-                  <div className={cn('flex max-w-[78%] min-w-0 flex-col', mine && 'items-end')}>
+                  <div className={cn('flex max-w-[78%] min-w-0 flex-col max-sm:max-w-[85%]', mine && 'items-end')}>
                     {!grouped && !mine && (
                       <p className="mb-0.5 text-xs text-zinc-500">
                         <span className="font-medium text-zinc-700">
@@ -317,7 +317,7 @@ export function StaffChatPage() {
                         <button
                           type="button"
                           onClick={() => window.confirm('¿Eliminar este mensaje para todos?') && remove.mutate(message.id)}
-                          className="rounded p-1 text-zinc-400 opacity-0 group-hover:opacity-100 hover:bg-zinc-200 hover:text-red-600 focus-visible:opacity-100"
+                          className="rounded p-1 text-zinc-400 opacity-0 group-hover:opacity-100 hover:bg-zinc-200 hover:text-red-600 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                           aria-label="Eliminar mensaje"
                         >
                           <Trash2 className="size-3.5" />
@@ -355,7 +355,8 @@ export function StaffChatPage() {
           )}
           {fileProblem && <p className="bg-white px-4 pt-2 text-xs text-red-600 sm:px-6">{fileProblem}</p>}
           <form
-            className={cn('flex items-end gap-2 bg-white px-4 py-3 sm:px-6', !files.length && 'border-t border-zinc-200')}
+            className={cn('flex items-end gap-2 bg-white px-4 py-3 max-sm:px-2 sm:px-6'
+, !files.length && 'border-t border-zinc-200')}
             onSubmit={(event) => {
               event.preventDefault();
               submit();
@@ -403,10 +404,10 @@ export function StaffChatPage() {
               maxLength={4000}
               placeholder={files.length ? 'Agrega un comentario (opcional)' : 'Escribe un mensaje o adjunta fotos, videos o archivos'}
               aria-label="Mensaje"
-              className="block max-h-40 min-h-10 flex-1 resize-y rounded-2xl border border-zinc-300 px-4 py-2 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
+              className="block max-h-40 min-h-10 min-w-0 flex-1 resize-y rounded-2xl border border-zinc-300 px-4 py-2 max-sm:px-3 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
             />
             <Button type="submit" variant="primary" disabled={!text.trim() && !files.length} loading={send.isPending}>
-              <Send className="size-4" /> Enviar
+              <Send className="size-4" /> <span className="max-sm:sr-only">Enviar</span>
             </Button>
           </form>
           {send.error && <p className="bg-white px-6 pb-2 text-xs text-red-600">{send.error.message}</p>}

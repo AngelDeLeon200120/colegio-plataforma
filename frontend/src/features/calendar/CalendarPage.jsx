@@ -47,14 +47,16 @@ function EntryChip({ entry, onOpen, compact }) {
       }}
       title={entry.title}
       className={cn(
-        'flex w-full min-w-0 items-center gap-1 rounded px-1.5 text-left text-xs font-medium text-white hover:brightness-95',
+        'flex w-full min-w-0 items-center gap-1 rounded px-1.5 max-sm:px-1 text-left text-xs font-medium text-white hover:brightness-95',
         compact ? 'h-5' : 'h-6',
         entry.kind === 'activity' && 'border-l-4 bg-white! text-zinc-800! ring-1 ring-zinc-200 ring-inset',
         entry.past && 'line-through opacity-50',
       )}
       style={entry.kind === 'activity' ? { borderLeftColor: entry.color } : { backgroundColor: entry.color }}
     >
-      {!entry.allDay && entry.kind !== 'activity' && <span className="shrink-0 opacity-90">{timeFormat.format(entry.start)}</span>}
+      {!entry.allDay && entry.kind !== 'activity' && (
+        <span className={cn('shrink-0 opacity-90', compact && 'max-sm:hidden')}>{timeFormat.format(entry.start)}</span>
+      )}
       <span className="truncate">{entry.title}</span>
     </button>
   );
@@ -86,7 +88,7 @@ function TimeGrid({ days, entries, canManage, onOpen, onCreate }) {
     <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
       <div className="min-w-fit">
         <div className="sticky top-0 z-20 grid border-b border-zinc-200 bg-white" style={{ gridTemplateColumns: columns }}>
-          <div />
+          <div className="sticky left-0 z-10 bg-white" />
           {days.map((day) => {
             const isToday = sameDay(day, today);
             return (
@@ -98,7 +100,10 @@ function TimeGrid({ days, entries, canManage, onOpen, onCreate }) {
               </div>
             );
           })}
-          <div className="border-t border-zinc-200 py-1 pr-2 text-right text-[10px] whitespace-nowrap text-zinc-400">Todo el día</div>
+          <div className="sticky left-0 z-10 border-t border-zinc-200 bg-white py-1 pr-2 text-right text-[10px] whitespace-nowrap text-zinc-400">
+            Todo el día
+          </div>
+
           {allDayByDay.map((items, index) => (
             <div
               key={days[index].toISOString()}
@@ -113,7 +118,7 @@ function TimeGrid({ days, entries, canManage, onOpen, onCreate }) {
         </div>
 
         <div className="relative grid" style={{ gridTemplateColumns: columns }}>
-          <div>
+          <div className="sticky left-0 z-[15] bg-white">
             {HOURS.map((hour) => (
               <div key={hour} className="relative pr-2 text-right text-[11px] whitespace-nowrap text-zinc-400" style={{ height: HOUR_HEIGHT }}>
                 <span className="relative -top-2">{timeFormat.format(new Date(2000, 0, 1, hour))}</span>
@@ -206,7 +211,8 @@ function MonthGrid({ start, anchor, entries, canManage, onOpen, onCreate, onPick
           return (
             <div
               key={day.toISOString()}
-              className={cn('min-w-0 border-r border-b border-zinc-200 p-1', outside && 'bg-zinc-50', canManage && 'cursor-pointer hover:bg-brand-50/40')}
+              className={cn('min-w-0 border-r border-b border-zinc-200 p-1 max-sm:p-0.5', outside
+ && 'bg-zinc-50', canManage && 'cursor-pointer hover:bg-brand-50/40')}
               onClick={() => canManage && onCreate({ start: day, end: day, allDay: true })}
             >
               <button

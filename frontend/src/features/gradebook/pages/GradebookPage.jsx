@@ -212,7 +212,7 @@ export function GradebookPage() {
   const sheetKey = gradebookKeys.sheet(courseId, unitParam);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col [@media(max-height:500px)]:overflow-y-auto">
       <header className="border-b border-zinc-200 bg-white px-4 py-4 sm:px-6">
         <nav className="flex items-center gap-1 text-xs text-zinc-500" aria-label="Ruta">
           <Link to="/gradebook" className="hover:text-zinc-900">

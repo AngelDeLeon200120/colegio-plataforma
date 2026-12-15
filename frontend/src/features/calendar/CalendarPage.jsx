@@ -85,7 +85,7 @@ function TimeGrid({ days, entries, canManage, onOpen, onCreate }) {
   const columns = `68px repeat(${days.length}, minmax(${days.length > 1 ? 110 : 200}px, 1fr))`;
 
   return (
-    <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
+    <div ref={scroller} className="min-h-0 flex-1 overflow-auto [@media(max-height:500px)]:min-h-[calc(100dvh-4rem)]">
       <div className="min-w-fit">
         <div className="sticky top-0 z-20 grid border-b border-zinc-200 bg-white" style={{ gridTemplateColumns: columns }}>
           <div className="sticky left-0 z-10 bg-white" />
@@ -196,7 +196,7 @@ function MonthGrid({ start, anchor, entries, canManage, onOpen, onCreate, onPick
   const today = new Date();
   const days = Array.from({ length: 42 }, (_, index) => addDays(start, index));
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto [@media(max-height:500px)]:min-h-[calc(100dvh-4rem)]">
       <div className="grid grid-cols-7 border-b border-zinc-200">
         {days.slice(0, 7).map((day) => (
           <p key={day.toISOString()} className="px-2 py-1.5 text-xs font-medium text-zinc-500 capitalize">
@@ -382,7 +382,7 @@ export function CalendarPage() {
   const openCreate = (defaults) => setDialog({ type: 'create', defaults });
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col [@media(max-height:500px)]:overflow-y-auto">
       <header className="flex flex-wrap items-center gap-2 border-b border-zinc-200 bg-white px-4 py-3 sm:px-6">
         <CalendarDays className="size-6 text-brand-600" />
         <h1 className="mr-2 text-xl font-normal text-zinc-900">Calendario</h1>

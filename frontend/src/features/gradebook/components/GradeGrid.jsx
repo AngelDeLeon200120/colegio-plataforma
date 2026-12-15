@@ -377,7 +377,7 @@ export function GradeGrid({ sheet, grid, onEditItem, onAddItem, payment }) {
       key={item.id}
       scope="col"
       className={cn(
-        'sticky top-0 z-20 w-28 min-w-28 max-w-28 border-r border-b border-zinc-200 bg-zinc-50 p-0',
+        'sticky top-0 z-20 w-28 min-w-28 max-w-28 max-sm:w-24 max-sm:min-w-24 max-sm:max-w-24 border-r border-b border-zinc-200 bg-zinc-50 p-0',
         col >= range.left && col <= range.right && 'bg-blue-50',
       )}
     >
@@ -473,7 +473,7 @@ export function GradeGrid({ sheet, grid, onEditItem, onAddItem, payment }) {
   const activeCell = getCell(activeStudent.id, activeItem.id);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col [@media(max-height:500px)]:min-h-[calc(100dvh-4rem)]">
       {fill?.confirming && (
         <div role="alert" className="flex flex-wrap items-center gap-2 border-b border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-900">
           <span>
@@ -501,15 +501,15 @@ export function GradeGrid({ sheet, grid, onEditItem, onAddItem, payment }) {
         onKeyDown={onKeyDown}
         onCopy={onCopy}
         onPaste={onPaste}
-        className="min-h-0 flex-1 overflow-x-scroll overflow-y-auto bg-white [scrollbar-color:var(--color-zinc-400)_var(--color-zinc-100)] focus:outline-none [scroll-padding-left:304px] max-sm:[scroll-padding-left:128px] [scroll-padding-top:48px]"
+        className="min-h-0 flex-1 overflow-x-scroll overflow-y-auto bg-white [scrollbar-color:var(--color-zinc-400)_var(--color-zinc-100)] focus:outline-none [scroll-padding-left:304px] max-sm:[scroll-padding-left:168px] [scroll-padding-top:48px]"
       >
         <table className="border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th className="sticky top-0 left-0 z-30 w-20 min-w-20 border-r max-sm:hidden border-b border-zinc-200 bg-zinc-50 px-3 text-left text-xs font-medium text-zinc-500">
+              <th className="sticky top-0 left-0 z-30 w-20 min-w-20 border-r max-sm:w-14 max-sm:min-w-14 max-sm:px-2 border-b border-zinc-200 bg-zinc-50 px-3 text-left text-xs font-medium text-zinc-500">
                 Código
               </th>
-              <th className="sticky top-0 left-20 z-30 w-56 min-w-56 border-r max-sm:left-0 max-sm:w-32 max-sm:min-w-32 border-b border-zinc-200 bg-zinc-50 px-3 text-left text-xs font-medium text-zinc-500 shadow-[1px_0_0_var(--color-zinc-200)]">
+              <th className="sticky top-0 left-20 z-30 w-56 min-w-56 border-r max-sm:left-14 max-sm:w-28 max-sm:min-w-28 max-sm:px-2 border-b border-zinc-200 bg-zinc-50 px-3 text-left text-xs font-medium text-zinc-500 shadow-[1px_0_0_var(--color-zinc-200)]">
                 Estudiante
               </th>
               {items.slice(0, regularCount).map((item, col) => renderHeader(item, col))}
@@ -544,7 +544,7 @@ export function GradeGrid({ sheet, grid, onEditItem, onAddItem, payment }) {
                 <tr key={student.id}>
                   <td
                     className={cn(
-                      'sticky left-0 z-10 border-r border-b border-zinc-200 bg-white px-3 max-sm:hidden font-mono text-xs text-zinc-500',
+                      'sticky left-0 z-10 border-r border-b border-zinc-200 bg-white px-3 max-sm:max-w-14 max-sm:truncate max-sm:px-2 font-mono text-xs text-zinc-500',
                       rowSelected && 'bg-blue-50',
                     )}
                   >
@@ -554,7 +554,7 @@ export function GradeGrid({ sheet, grid, onEditItem, onAddItem, payment }) {
                   <th
                     scope="row"
                     className={cn(
-                      'sticky left-20 z-10 max-w-56 truncate border-r max-sm:left-0 max-sm:max-w-32 max-sm:px-2 border-b border-zinc-200 bg-white px-3 text-left font-normal text-zinc-900 shadow-[1px_0_0_var(--color-zinc-200)]',
+                      'sticky left-20 z-10 max-w-56 truncate border-r max-sm:left-14 max-sm:max-w-28 max-sm:px-2 border-b border-zinc-200 bg-white px-3 text-left font-normal text-zinc-900 shadow-[1px_0_0_var(--color-zinc-200)]',
                       rowSelected && 'bg-blue-50',
                     )}
                   >
@@ -607,10 +607,10 @@ export function GradeGrid({ sheet, grid, onEditItem, onAddItem, payment }) {
 
           <tfoot>
             <tr>
-              <td className="sticky bottom-0 left-0 z-20 border-t border-r border-zinc-200 bg-zinc-50 max-sm:hidden" />
+              <td className="sticky bottom-0 left-0 z-20 border-t border-r border-zinc-200 bg-zinc-50" />
               <th
                 scope="row"
-                className="sticky bottom-0 left-20 z-20 border-t border-r border-zinc-200 bg-zinc-50 px-3 max-sm:left-0 max-sm:px-2 text-left text-xs font-medium text-zinc-500 shadow-[1px_0_0_var(--color-zinc-200)]"
+                className="sticky bottom-0 left-20 z-20 border-t border-r border-zinc-200 bg-zinc-50 px-3 max-sm:left-14 max-sm:px-2 text-left text-xs font-medium text-zinc-500 shadow-[1px_0_0_var(--color-zinc-200)]"
               >
                 Promedio<span className="max-sm:hidden"> de la clase</span>
 

@@ -45,6 +45,7 @@ if [ ! -f /etc/colegio/api.env ]; then
   cat > /etc/colegio/api.env <<ENV
 NODE_ENV=production
 PORT=4000
+API_WORKERS=$(nproc)
 LOG_LEVEL=info
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -64,6 +65,7 @@ ENV
   chown root:colegio /etc/colegio/api.env
   chmod 640 /etc/colegio/api.env
 fi
+grep -q '^API_WORKERS=' /etc/colegio/api.env || echo "API_WORKERS=$(nproc)" >> /etc/colegio/api.env
 
 # Explicación: la API solo acepta peticiones de las direcciones de CORS_ORIGINS; se agregan la IP y el dominio si todavía no están.
 for ORIGEN in "https://$IP" ${DOMINIO:+"https://$DOMINIO"}; do

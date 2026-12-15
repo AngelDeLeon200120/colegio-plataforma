@@ -1,3 +1,5 @@
+import cluster from 'node:cluster';
+import { createAdapter } from '@socket.io/cluster-adapter';
 import { Server } from 'socket.io';
 import { env } from '../config/env.js';
 import { isAllowedOrigin } from '../config/cors.js';
@@ -27,6 +29,7 @@ export function initSocket(httpServer) {
   io = new Server(httpServer, {
     cors: { origin: (origin, callback) => callback(null, isAllowedOrigin(origin)), credentials: true },
   });
+  if (cluster.isWorker) io.adapter(createAdapter());
 
   // Handshake: mismo JWT y mismas reglas de sesión que la API REST
   io.use(async (socket, next) => {

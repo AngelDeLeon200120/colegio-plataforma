@@ -566,7 +566,7 @@ sudo systemctl status cloudflared --no-pager && sudo journalctl -u cloudflared -
   - `colegio_saas-AAAAMMDD-HHMM.sql.gz`: la base completa, copiada sin detener la plataforma.
   - `uploads-AAAAMMDD-HHMM.tar.gz`: los archivos subidos.
 - En el servidor se conservan **3 días**, para no llenar el SSD; los más viejos se borran solos.
-- Cada noche, a las **03:30**, el balanceador (192.168.0.10) se lleva una copia y la guarda **30 días** en su disco de 1 TB (sección 9.3).
+- Cada noche, a las **03:30**, el equipo de respaldos (192.168.0.9) se lleva una copia y la guarda **30 días** (sección 9.3).
 - Solo los pueden leer root y el usuario `colegio-copia`, que es con el que el balanceador se los lleva.
 - Si el servidor estaba apagado a esa hora, el respaldo corre al encender.
 - Los del servidor protegen contra errores (borrar algo por equivocación). La copia del balanceador protege además contra que se dañe el disco del servidor. Para una copia fuera del edificio, ver la sección 9.2.
@@ -627,33 +627,40 @@ ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "rm -f /tm
 
 El archivo `respaldos-colegio.tar` trae datos personales: guárdalo en un lugar seguro.
 
-### 9.3 Copia nocturna al balanceador
+### 9.3 Copia nocturna al equipo de respaldos (192.168.0.9)
 
-El balanceador (192.168.0.10) **trae** los respaldos del servidor cada noche. El servidor no puede entrar al balanceador ni borrar sus copias: si alguien tomara el control del servidor, las copias del balanceador seguirían a salvo.
+Desde el 14 de diciembre de 2026, el equipo **192.168.0.9** (el servidor anterior, reinstalado con el usuario `edu`) guarda las copias de los respaldos de la plataforma. Antes lo hacía el balanceador 192.168.0.10. En esta sección, "el equipo de respaldos" es la .9. Cada noche **trae** los respaldos del servidor. El servidor no puede entrar al equipo de respaldos ni borrar sus copias: si alguien tomara el control del servidor, las copias de la .9 seguirían a salvo.
 
-- En el balanceador, el usuario del sistema `colegio-respaldos` tiene una llave SSH propia, en `/var/lib/colegio-respaldos/.ssh`. La parte privada no sale de ese equipo.
-- En el servidor, esa llave está autorizada para el usuario `colegio-copia`. Solo sirve desde la IP 192.168.0.10 y **solo para leer** `/var/backups/colegio` con rsync (`rrsync -ro`): no abre consola ni puede escribir o borrar.
-- El temporizador `colegio-copia-respaldos.timer` del balanceador corre a las 03:30 de Guatemala (09:30 UTC). Trae solo lo nuevo a `/srv/respaldos-colegio` y borra lo que tenga más de 30 días.
+- En el equipo de respaldos, el usuario del sistema `colegio-respaldos` tiene una llave SSH propia, en `/var/lib/colegio-respaldos/.ssh`. La parte privada no sale de ese equipo.
+- En el servidor, esa llave está autorizada para el usuario `colegio-copia`. Solo sirve desde la IP 192.168.0.9 y **solo para leer** `/var/backups/colegio` con rsync (`rrsync -ro`): no abre consola ni puede escribir o borrar.
+- El temporizador `colegio-copia-respaldos.timer` del equipo de respaldos corre a las 03:30 de Guatemala (09:30 UTC). Trae solo lo nuevo a `/srv/respaldos-colegio` y borra lo que tenga más de 30 días.
 
-Archivos: [`preparar-copia-respaldos.sh`](deploy/scripts/preparar-copia-respaldos.sh) y [`copiar-respaldos.sh`](deploy/scripts/copiar-respaldos.sh) van en el balanceador; [`autorizar-copia-respaldos.sh`](deploy/scripts/autorizar-copia-respaldos.sh), en el servidor.
+Archivos: [`preparar-copia-respaldos.sh`](deploy/scripts/preparar-copia-respaldos.sh) y [`copiar-respaldos.sh`](deploy/scripts/copiar-respaldos.sh) van en el equipo de respaldos; [`autorizar-copia-respaldos.sh`](deploy/scripts/autorizar-copia-respaldos.sh), en el servidor.
 
 **Ponerlo en marcha (una vez).** Todo desde PowerShell en la computadora de desarrollo, en la carpeta del proyecto. Los pasos 1 a 4 se hacen el mismo día, para que la primera copia se lleve también los respaldos de antes.
 
-**1. En el balanceador**: copiar `deploy` y preparar la copia. Pide la contraseña de `tecnoedu` del balanceador y la de sudo:
+**0. En la .9**: autorizar la llave de esta computadora (pide la contraseña de `edu` una vez) y fijar la IP (sección 5; pide la contraseña de sudo):
 
 ```powershell
-# Explicación: borra una copia anterior de deploy en el balanceador, si la hubiera
-ssh tecnoedu@192.168.0.10 "rm -rf ~/deploy"
+# Explicación: agrega la llave pública a ~/.ssh/authorized_keys del usuario edu de la .9
+Get-Content "$env:USERPROFILE\.ssh\colegio_server_ed25519.pub" | ssh edu@192.168.0.9 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+**1. En la .9**: copiar `deploy`, fijar la IP y preparar la copia. Pide la contraseña de sudo:
+
+```powershell
+# Explicación: borra una copia anterior de deploy en la .9, si la hubiera
+ssh -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.9 "rm -rf ~/deploy"
 ```
 
 ```powershell
-# Explicación: copia la carpeta deploy al balanceador
-scp -r deploy tecnoedu@192.168.0.10:~/
+# Explicación: copia la carpeta deploy a la .9
+scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy edu@192.168.0.9:~/
 ```
 
 ```powershell
-# Explicación: instala la copia nocturna en el balanceador; al final muestra una línea que empieza con ssh-ed25519 (la llave pública)
-ssh -t tecnoedu@192.168.0.10 "cd ~/deploy && sudo bash scripts/preparar-copia-respaldos.sh 192.168.0.5"
+# Explicación: deja fija la IP de la .9 e instala la copia nocturna; al final muestra una línea que empieza con ssh-ed25519 (la llave pública)
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.9 "cd ~/deploy && sudo bash scripts/fijar-ip.sh 192.168.0.9 && sudo bash scripts/preparar-copia-respaldos.sh 192.168.0.5"
 ```
 
 **2. En el servidor**: copiar `deploy` y volver a correr la preparación. Crea el usuario `colegio-copia`, instala rsync y el nuevo respaldo de 3 días, y reinicia la API (unos segundos sin servicio):
@@ -673,23 +680,23 @@ scp -r -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" deploy edu@192.168.0.5:
 ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/preparar-servidor.sh 192.168.0.5 tecnoedu.site"
 ```
 
-**3. En el servidor**: autorizar la llave del balanceador. Se pega la línea completa del paso 1 en lugar de `LLAVE`, entre las comillas simples:
+**3. En el servidor**: autorizar la llave de la .9. Se pega la línea completa del paso 1 en lugar de `LLAVE`, entre las comillas simples:
 
 ```powershell
-# Explicación: autoriza la llave del balanceador solo para leer los respaldos, y solo desde 192.168.0.10
-ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/autorizar-copia-respaldos.sh 'LLAVE' 192.168.0.10"
+# Explicación: autoriza la llave de la .9 solo para leer los respaldos, y solo desde 192.168.0.9
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.5 "cd ~/deploy && sudo bash scripts/autorizar-copia-respaldos.sh 'LLAVE' 192.168.0.9"
 ```
 
-**4. En el balanceador**: hacer la primera copia ahora y ver el resultado:
+**4. En la .9**: hacer la primera copia ahora y ver el resultado:
 
 ```powershell
 # Explicación: corre la copia ahora mismo y muestra sus últimos mensajes
-ssh -t tecnoedu@192.168.0.10 "sudo systemctl start colegio-copia-respaldos; sudo journalctl -u colegio-copia-respaldos -n 5 --no-pager"
+ssh -t -i "$env:USERPROFILE\.ssh\colegio_server_ed25519" edu@192.168.0.9 "sudo systemctl start colegio-copia-respaldos; sudo journalctl -u colegio-copia-respaldos -n 5 --no-pager"
 ```
 
 Debe terminar con **"Copia lista en /srv/respaldos-colegio: …"**.
 
-**Revisarla después**, en el balanceador:
+**Revisarla después**, en la .9:
 
 ```bash
 # Explicación: muestra cuándo toca la próxima copia y cuándo fue la última
@@ -697,11 +704,11 @@ systemctl list-timers colegio-copia-respaldos.timer
 ```
 
 ```bash
-# Explicación: lista las copias guardadas en el balanceador
+# Explicación: lista las copias guardadas en la .9
 sudo ls -lh /srv/respaldos-colegio
 ```
 
-Para restaurar desde una copia del balanceador, se sube el archivo al servidor y se siguen los pasos de la sección 9.1.
+Para restaurar desde una copia de la .9, se sube el archivo al servidor y se siguen los pasos de la sección 9.1.
 
 ---
 
@@ -888,8 +895,7 @@ En el panel de Cloudflare: Zero Trust → Networks → Tunnels → `colegio` →
 - `https://192.168.0.5` dentro de la red: el servidor nuevo tiene **su propia CA**, así que en los equipos que usaban la de la .9 hay que instalar la nueva desde `http://192.168.0.5/ca.crt` (sección 4).
 
 **Después:**
-- La copia nocturna del balanceador (sección 9.3) sigue apuntando a la .9: se vuelve a correr `preparar-copia-respaldos.sh 192.168.0.5` en el balanceador y `autorizar-copia-respaldos.sh` en el servidor nuevo.
-- El servidor .9 queda apagado, de reserva, con sus datos hasta comprobar que todo funciona en la .5.
+- La .9 pasa a ser el equipo de respaldos: guarda la copia nocturna de la .5 (sección 9.3).
 
 ---
 

@@ -35,9 +35,9 @@ function TemplateButtons({ courseId, unitId }) {
         <Button size="sm" onClick={() => download('docx')} loading={pending === 'docx'} disabled={Boolean(pending)}>
           {pending !== 'docx' && <Download className="size-3.5" />} Word (.docx)
         </Button>
-        <Button size="sm" onClick={() => download('csv')} loading={pending === 'csv'} disabled={Boolean(pending)}>
+        {/* <Button size="sm" onClick={() => download('csv')} loading={pending === 'csv'} disabled={Boolean(pending)}>
           {pending !== 'csv' && <Download className="size-3.5" />} CSV
-        </Button>
+        </Button> */}
       </div>
       {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
     </div>

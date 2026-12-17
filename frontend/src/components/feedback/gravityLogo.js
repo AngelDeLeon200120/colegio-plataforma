@@ -1,5 +1,5 @@
 export function dropGravityLogo(host, src, options) {
-  var settings = Object.assign({ delay: 1500, label: 'TecnoEdu' }, options);
+  var settings = Object.assign({ delay: 1500, label: 'EduBit' }, options);
   var GRAVITY = 2600;
   var BOUNCE = 0.45;
   var FRICTION = 0.9;

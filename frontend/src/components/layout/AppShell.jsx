@@ -213,7 +213,7 @@ export function AppShell() {
         className={cn(
           'relative z-30 flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:px-4',
           premium
-            ? 'premium-night premium-rise border-b-2 border-cyan-400 bg-[linear-gradient(90deg,#030b1c_0%,#041431_55%,#06214d_100%)] shadow-[0_2px_14px_-2px_rgba(34,211,238,.55)]'
+            ? 'premium-night premium-rise border-b-[3px] border-[#f5c518] bg-[linear-gradient(90deg,#071a3c_0%,#0a2c5e_50%,#0d4785_100%)] shadow-[0_2px_12px_-2px_rgba(245,197,24,.5)]'
             : 'border-zinc-300 bg-white',
         )}
       >
@@ -239,7 +239,7 @@ export function AppShell() {
           className={cn(
             'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform]',
             premium
-              ? 'premium-night border-r-2 border-cyan-400 bg-[radial-gradient(90%_55%_at_100%_35%,rgba(16,110,220,.6)_0%,transparent_70%),linear-gradient(180deg,#05112b_0%,#030a1d_100%)] shadow-[2px_0_14px_-2px_rgba(34,211,238,.45)] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              ? 'premium-night border-r-[5px] border-[#f5c518] bg-[radial-gradient(85%_50%_at_100%_38%,rgba(14,145,240,.95)_0%,rgba(10,100,200,.45)_45%,transparent_80%),linear-gradient(180deg,#0a3a72_0%,#082c5c_45%,#061c40_100%)] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'border-zinc-300 bg-[linear-gradient(180deg,#f7fafe_0%,#fdf9f3_55%,#fdf3e6_100%)] duration-200',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
@@ -277,7 +277,7 @@ export function AppShell() {
                       ? cn('text-zinc-400 hover:bg-white/70', isActive(item) && 'bg-zinc-100')
                       : premium
                         ? cn(
-                            'text-slate-300 transition-[color,background-color,padding] duration-300',
+                            'text-cyan-50 transition-[color,background-color,padding] duration-300',
                             glowing ? 'text-white' : 'hover:bg-white/5 hover:pl-7 hover:text-white',
                           )
                         : cn('text-zinc-700 hover:bg-white/70', isActive(item) && 'bg-brand-100/80 text-brand-700 hover:bg-brand-100'),
@@ -318,7 +318,7 @@ export function AppShell() {
           <div
             className={cn(
               'flex shrink-0 items-center justify-center border-t px-8 py-5',
-              premium ? 'border-t-2 border-cyan-400 bg-[#fdf6ea]' : 'border-zinc-200',
+              premium ? 'border-t border-[#061c40] bg-[#fdf6ea]' : 'border-zinc-200',
               collapsed && 'md:px-2 md:py-3',
             )}
           >

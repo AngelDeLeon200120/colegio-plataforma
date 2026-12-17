@@ -9,19 +9,15 @@ const STYLES = `
 @keyframes plg-card { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes plg-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes plg-logo { from { opacity: 0; transform: translateY(-10px) scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes plg-glow { from { opacity: 0; } to { opacity: 1; } }
-@keyframes plg-sheen { 0%, 62% { transform: translateX(-120%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
 @keyframes plg-ring { from { transform: translate(-50%, -50%) scale(.4); opacity: .95; } to { transform: translate(-50%, -50%) scale(9); opacity: 0; } }
 @keyframes plg-core { from { transform: translate(-50%, -50%) scale(.6); opacity: .9; } to { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } }
 .plg-card { animation: plg-card .9s cubic-bezier(.16,1,.3,1) both; will-change: transform, opacity; }
 .plg-rise { animation: plg-rise .7s cubic-bezier(.16,1,.3,1) both; }
 .plg-logo { animation: plg-logo .9s cubic-bezier(.16,1,.3,1) both; }
-.plg-glow { animation: plg-glow 1.1s ease-out both; }
-.plg-sheen { animation: plg-sheen 7s cubic-bezier(.45,0,.25,1) 1.4s infinite; }
 .plg-ring { animation: plg-ring .95s cubic-bezier(.2,.7,.3,1) both; }
 .plg-core { animation: plg-core .5s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .plg-card, .plg-rise, .plg-logo, .plg-glow, .plg-sheen { animation: none; }
+  .plg-card, .plg-rise, .plg-logo { animation: none; }
 }
 `;
 
@@ -102,10 +98,6 @@ export function PremiumLogin({ schoolName, form, leaving }) {
           className="pointer-events-none absolute inset-0 rounded-[28px] bg-[linear-gradient(140deg,rgba(255,255,255,.14)_0%,transparent_38%,transparent_70%,rgba(103,232,249,.08)_100%)]"
           aria-hidden
         />
-
-        <div className="plg-glow pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden sm:h-60" aria-hidden>
-          <div className="plg-sheen absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)]" />
-        </div>
 
         <div className="relative flex flex-col items-center text-center">
           <img src={logo} alt="EDUBIT · Educación inteligente" className="plg-logo h-auto w-56 max-w-full sm:w-64" style={delay(180)} />

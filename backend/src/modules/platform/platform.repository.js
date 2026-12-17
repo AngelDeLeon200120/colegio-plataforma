@@ -152,6 +152,13 @@ export class PlatformRepository {
     await this.db.execute('UPDATE schools SET logo_file_id = ? WHERE id = ?', [fileId, schoolId]);
   }
 
+  async resetSchoolSettings(schoolId) {
+    const [row] = await this.rows('SELECT settings FROM schools WHERE id = ?', [schoolId]);
+    await this.setSchoolLogo(schoolId, null);
+    await this.db.execute('UPDATE schools SET settings = NULL WHERE id = ?', [schoolId]);
+    return typeof row?.settings === 'string' ? JSON.parse(row.settings) : (row?.settings ?? null);
+  }
+
   async listSchoolAdmins(schoolId) {
     const rows = await this.rows(
       `SELECT id, email, first_name, last_name, status, last_login_at FROM users

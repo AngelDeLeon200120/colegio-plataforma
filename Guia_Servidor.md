@@ -324,7 +324,7 @@ sudo mysql colegio_saas -e "SELECT slug, name, plan FROM schools"
 ```
 
 ### Panel de la plataforma (super admin)
-Desde la migración 016 los colegios se administran desde el navegador, sin tocar la base de datos: `https://<servidor>/plataforma`. Ahí se crean colegios (nombre, código de acceso, plan Estándar o Premium, ciclo lectivo y primer administrador), se cambia el plan, se suspende o reactiva un colegio y se restablece la contraseña de su administrador. Los colegios no se borran, solo se suspenden. Las cuentas del panel son distintas a las de los colegios y cada acción queda registrada en la tabla `platform_audit`.
+Desde la migración 016 los colegios se administran desde el navegador, sin tocar la base de datos: `https://<servidor>/plataforma`. Ahí se crean colegios (nombre, código de acceso, plan Estándar o Premium, ciclo lectivo y primer administrador), se cambia el plan, se suspende o reactiva un colegio y se restablece la contraseña de su administrador. El botón "Restablecer" de cada colegio lo deja con la configuración de uno recién creado (quita el logo y los días de clase vuelven a ser de lunes a viernes) sin borrar personas, cursos, notas ni pagos; primero muestra un aviso y luego pide la contraseña del super admin que lo hace. Los colegios no se borran, solo se suspenden. Las cuentas del panel son distintas a las de los colegios y cada acción queda registrada en la tabla `platform_audit`.
 
 La primera cuenta se crea una sola vez en el servidor. El comando pide nombre, correo y contraseña (mínimo 6 caracteres); la contraseña no se muestra al escribirla ni se guarda en ningún archivo, solo su hash en la base:
 

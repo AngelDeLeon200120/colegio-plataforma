@@ -68,6 +68,7 @@ export const platformApiClient = {
   removeSchoolLogo: (id) => platformApi(`/schools/${id}/logo`, { method: 'DELETE' }),
   schoolLogo: (id) => platformBlob(`/schools/${id}/logo`),
   updateSchool: (id, body) => platformApi(`/schools/${id}`, { method: 'PATCH', body }),
+  resetSchoolSettings: (id, password) => platformApi(`/schools/${id}/reset-settings`, { method: 'POST', body: { password } }),
   schoolAdmins: (id) => platformApi(`/schools/${id}/admins`),
   resetSchoolAdmin: (id, userId) => platformApi(`/schools/${id}/admins/${userId}/reset-password`, { method: 'POST' }),
   admins: () => platformApi('/admins'),

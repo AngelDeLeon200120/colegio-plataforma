@@ -46,6 +46,10 @@ export const updateSchoolBody = z
   .partial()
   .refine((body) => Object.keys(body).length > 0, 'No hay cambios');
 
+export const confirmPasswordBody = z.object({
+  password: z.string().min(1, 'Indica tu contraseña').max(200),
+});
+
 export const changePasswordBody = z.object({
   currentPassword: z.string().min(1, 'Indica tu contraseña actual').max(200),
   newPassword: z.string().min(6, 'Mínimo 6 caracteres').max(200),

@@ -74,6 +74,13 @@ export const platformAuth = {
     return { accessToken: signToken(await platformRepository.findAdmin(admin.id)), admin: toSessionAdmin(admin) };
   },
 
+  async confirmPassword(admin, password) {
+    const stored = await platformRepository.findAdminByEmail(admin.email);
+    if (!stored || !(await verifyPassword(password, stored.passwordHash))) {
+      throw AppError.unprocessable('WRONG_PASSWORD', 'La contraseña no es correcta', [{ field: 'password', issue: 'Incorrecta' }]);
+    }
+  },
+
   async logout(refreshToken) {
     if (refreshToken) await platformRepository.revokeSession(sha256(refreshToken));
   },

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, KeyRound, LogOut, Pause, Pencil, Play, Plus, ShieldCheck, Users } from 'lucide-react';
+import { Building2, KeyRound, LogOut, Pause, Pencil, Play, Plus, RotateCcw, ShieldCheck, Users } from 'lucide-react';
 import logo from '@/assets/edubit-logo.png';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -14,6 +14,7 @@ import { CredentialsDialog } from './components/CredentialsDialog';
 import { EditSchoolDialog } from './components/EditSchoolDialog';
 import { NewSchoolDialog } from './components/NewSchoolDialog';
 import { PlatformPasswordDialog } from './components/PlatformPasswordDialog';
+import { ResetSchoolDialog } from './components/ResetSchoolDialog';
 import { SchoolAdminsDialog } from './components/SchoolAdminsDialog';
 import { usePlatformStore } from './store';
 import { usePlatformSession } from './usePlatformSession';
@@ -54,6 +55,7 @@ function SchoolsTab({ onCredentials }) {
   const [adminsOf, setAdminsOf] = useState(null);
   const [editing, setEditing] = useState(null);
   const [confirmSuspend, setConfirmSuspend] = useState(null);
+  const [resetting, setResetting] = useState(null);
 
   return (
     <section className="space-y-4">
@@ -132,6 +134,9 @@ function SchoolsTab({ onCredentials }) {
                             <Pause className="size-4" /> {confirmSuspend === school.id ? '¿Suspender? Nadie podrá entrar' : 'Suspender'}
                           </Button>
                         )}
+                        <Button size="sm" variant="ghost" title="Restablecer configuración" onClick={() => setResetting(school)}>
+                          <RotateCcw className="size-4" /> Restablecer
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -161,6 +166,7 @@ function SchoolsTab({ onCredentials }) {
           }}
         />
       )}
+      {resetting && <ResetSchoolDialog school={resetting} onClose={() => setResetting(null)} />}
       {editing && <EditSchoolDialog school={editing} onClose={() => setEditing(null)} />}
       {adminsOf && (
         <SchoolAdminsDialog

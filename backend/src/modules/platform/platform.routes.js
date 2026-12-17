@@ -5,6 +5,7 @@ import { validate } from '../../core/middleware/validate.js';
 import { authenticatePlatform, PLATFORM_COOKIE, platformAuth, platformCookieOptions } from './platform.auth.js';
 import {
   changePasswordBody,
+  confirmPasswordBody,
   createAdminBody,
   createSchoolBody,
   idParams,
@@ -76,6 +77,10 @@ panel.get('/schools/:id/logo', validate({ params: idParams }), async (req, res) 
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   file.stream.on('error', (err) => res.destroy(err));
   file.stream.pipe(res);
+});
+
+panel.post('/schools/:id/reset-settings', validate({ params: idParams, body: confirmPasswordBody }), async (req, res) => {
+  res.json({ data: await platformService.resetSchoolSettings(req.platformAdmin, req.valid.params.id, req.valid.body.password) });
 });
 
 panel.get('/schools/:id/admins', validate({ params: idParams }), async (req, res) => {

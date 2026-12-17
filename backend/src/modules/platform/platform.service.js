@@ -8,6 +8,7 @@ import { createAccount } from '../admin/users.service.js';
 import { adminUsersRepository } from '../admin/users.repository.js';
 import { adminUsersService } from '../admin/users.service.js';
 import { filesService } from '../files/files.service.js';
+import { platformAuth } from './platform.auth.js';
 import { platformRepository } from './platform.repository.js';
 
 const asPlatform = (schoolId, work) => runWithTenant({ schoolId, userId: null, role: 'PLATFORM' }, work);
@@ -66,6 +67,14 @@ export const platformService = {
     await platformRepository.setSchoolLogo(id, null);
     await platformRepository.audit(actor.id, 'SCHOOL_LOGO_REMOVED', id, { fileId: school.logoFileId });
     return { logoFileId: null };
+  },
+
+  async resetSchoolSettings(actor, id, password) {
+    const school = await loadSchool(id);
+    await platformAuth.confirmPassword(actor, password);
+    const previous = await withTransaction((connection) => platformRepository.withConnection(connection).resetSchoolSettings(id));
+    await platformRepository.audit(actor.id, 'SCHOOL_SETTINGS_RESET', id, { logoFileId: school.logoFileId, settings: previous });
+    return platformRepository.findSchool(id);
   },
 
   async openSchoolLogo(id) {

@@ -25,6 +25,7 @@ import fondoEstandar from '@/assets/fondo-estandar.webp';
 import logo from '@/assets/edubit-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
 import { useImageUrl } from '@/features/feed/hooks';
+import { GlassBackdrop, GlassWelcome } from '@/features/auth/GlassBackdrop';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
 import { useAuthStore } from '@/features/auth/store';
 import { useMessagesLive, useUnreadMessages } from '@/features/messages/hooks';
@@ -136,25 +137,10 @@ function PremiumReveal({ name }) {
     return () => clearTimeout(timer);
   }, [show]);
   if (!show) return null;
-  const finish = () => setShow(false);
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
-      <div className="premium-uncover absolute inset-0" style={{ background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)', animationDelay: '125ms' }} />
-      <div
-        className="premium-uncover absolute inset-0 flex items-center justify-center"
-        style={{ background: 'radial-gradient(120% 120% at 70% 20%, #1d5a47 0%, #0f3a2e 45%, #08251d 100%)' }}
-        onAnimationEnd={finish}
-      >
-        <p className="text-center text-4xl text-[#f6f1e7] md:text-5xl" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
-          {name}
-          <span
-            className="mt-3 block text-sm font-semibold tracking-[0.35em] text-[#e2b25c] uppercase"
-            style={{ fontFamily: 'Roboto, ui-sans-serif, system-ui, sans-serif' }}
-          >
-            Bienvenido
-          </span>
-        </p>
-      </div>
+    <div className="edg-reveal-out pointer-events-none fixed inset-0 z-[60]" onAnimationEnd={() => setShow(false)} aria-hidden>
+      <GlassBackdrop />
+      <GlassWelcome name={name} />
     </div>
   );
 }

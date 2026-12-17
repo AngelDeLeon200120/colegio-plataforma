@@ -81,15 +81,6 @@
   letter-spacing: -0.01em;
 }
 
-@keyframes premium-uncover {
-  from {
-    clip-path: polygon(-30% 0, 100% 0, 100% 100%, -15% 100%);
-  }
-  to {
-    clip-path: polygon(100% 0, 130% 0, 130% 100%, 115% 100%);
-  }
-}
-
 @keyframes premium-rise {
   from {
     opacity: 0;
@@ -101,16 +92,11 @@
   }
 }
 
-.premium-uncover {
-  animation: premium-uncover 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
-}
-
 .premium-rise {
   animation: premium-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .premium-uncover,
   .premium-rise {
     animation: none;
   }

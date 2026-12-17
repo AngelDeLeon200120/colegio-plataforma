@@ -112,7 +112,7 @@ export function LoginPage() {
       if (premium && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         markPremiumReveal();
         setLeaving(true);
-        await new Promise((resolve) => setTimeout(resolve, 750));
+        await new Promise((resolve) => setTimeout(resolve, 1150));
       }
       setSession(session);
       navigate(redirectTo, { replace: true });

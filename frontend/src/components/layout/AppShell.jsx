@@ -22,7 +22,7 @@ import {
   Lock,
 } from 'lucide-react';
 import fondoEstandar from '@/assets/fondo-estandar.webp';
-import logo from '@/assets/tecnoedu-logo.png';
+import logo from '@/assets/edubit-logo.png';
 import { isPremiumPage } from '@/features/auth/plan';
 import { useImageUrl } from '@/features/feed/hooks';
 import { hasPremiumReveal, takePremiumReveal } from '@/features/auth/premiumReveal';
@@ -315,7 +315,7 @@ export function AppShell() {
               collapsed && 'md:px-2 md:py-3',
             )}
           >
-            <img src={logo} alt="TecnoEdu · Educación inteligente" className="w-full max-w-36" />
+            <img src={logo} alt="EDUBIT · Educación inteligente" className="w-full max-w-36" />
           </div>
         </aside>
 

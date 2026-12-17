@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, KeyRound, LogOut, Pause, Pencil, Play, Plus, ShieldCheck, Users } from 'lucide-react';
-import logo from '@/assets/tecnoedu-logo.png';
+import logo from '@/assets/edubit-logo.png';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
@@ -355,7 +355,7 @@ export function PlatformPage() {
     <div className="h-full overflow-y-auto bg-[#faf6ee]">
       <header className="border-b border-[#e2b25c]/60 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6">
-          <img src={logo} alt="TecnoEdu" className="h-10" />
+          <img src={logo} alt="EDUBIT" className="h-10" />
           <span className="rounded-full bg-[#0f3a2e] px-2.5 py-0.5 text-xs font-semibold text-[#f3d48f]">Plataforma</span>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="hidden text-zinc-600 sm:inline">

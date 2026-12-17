@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import logo from '@/assets/tecnoedu-logo.png';
+import logo from '@/assets/edubit-logo.png';
 import { Button } from '@/components/ui/Button';
 import { Field, FormError, inputClass } from '@/components/ui/Field';
 import { FullScreenLoader } from '@/features/auth/RequireAuth';
@@ -38,7 +38,7 @@ export function PlatformLoginPage() {
   return (
     <div className="flex min-h-full items-center justify-center bg-[#faf6ee] px-4 py-12">
       <div className="w-full max-w-sm">
-        <img src={logo} alt="TecnoEdu · Educación inteligente" className="mx-auto mb-6 w-48" />
+        <img src={logo} alt="EDUBIT · Educación inteligente" className="mx-auto mb-6 w-48" />
         <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-[#e2b25c]/60 bg-white p-6 shadow-sm">
           <div>
             <h1 className="text-lg font-semibold text-zinc-900">Panel de la plataforma</h1>

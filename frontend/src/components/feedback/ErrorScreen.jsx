@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import logo from '@/assets/tecnoedu-logo.png';
+import logo from '@/assets/edubit-logo.png';
 import { cn } from '@/lib/cn';
 import { ErrorAnimation } from './ErrorAnimation';
 import { dropGravityLogo } from './gravityLogo';
 
 export function ErrorScreen({ title, message, children, fullScreen = false, className }) {
   const screen = useRef(null);
-  useEffect(() => dropGravityLogo(screen.current, logo, { label: 'TecnoEdu · Educación inteligente' }), []);
+  useEffect(() => dropGravityLogo(screen.current, logo, { label: 'EDUBIT · Educación inteligente' }), []);
 
   return (
     <div

@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const player = readFileSync(`${root}frontend/node_modules/lottie-web/build/player/lottie_light.min.js`, 'utf8');
 const animation = JSON.stringify(JSON.parse(readFileSync(`${root}frontend/src/assets/error-404.json`, 'utf8')));
 const gravityLogo = readFileSync(`${root}frontend/src/components/feedback/gravityLogo.js`, 'utf8').replace(/^export /m, '');
-const logo = `data:image/png;base64,${readFileSync(`${root}frontend/src/assets/tecnoedu-logo.png`).toString('base64')}`;
+const logo = `data:image/png;base64,${readFileSync(`${root}frontend/src/assets/edubit-logo.png`).toString('base64')}`;
 
 const html = `<!doctype html>
 <html lang="es">
@@ -43,7 +43,7 @@ const html = `<!doctype html>
 <script>${gravityLogo}</script>
 <script>
 (function () {
-  dropGravityLogo(document.body, '${logo}', { label: 'TecnoEdu · Educación inteligente' });
+  dropGravityLogo(document.body, '${logo}', { label: 'EDUBIT · Educación inteligente' });
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var animation = lottie.loadAnimation({ container: document.getElementById('animacion'), renderer: 'svg', loop: !still, autoplay: !still, animationData: ${animation} });
   if (still) animation.goToAndStop(0, true);

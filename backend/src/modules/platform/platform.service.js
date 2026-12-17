@@ -72,8 +72,8 @@ export const platformService = {
   async resetSchoolSettings(actor, id, password) {
     const school = await loadSchool(id);
     await platformAuth.confirmPassword(actor, password);
-    const previous = await withTransaction((connection) => platformRepository.withConnection(connection).resetSchoolSettings(id));
-    await platformRepository.audit(actor.id, 'SCHOOL_SETTINGS_RESET', id, { logoFileId: school.logoFileId, settings: previous });
+    const { settings, deleted } = await withTransaction((connection) => platformRepository.withConnection(connection).resetSchoolSettings(id));
+    await platformRepository.audit(actor.id, 'SCHOOL_RESET', id, { logoFileId: school.logoFileId, settings, deleted });
     return platformRepository.findSchool(id);
   },
 

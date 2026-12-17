@@ -24,6 +24,39 @@ const toSchool = (row) => ({
   counts: { admins: Number(row.admins), teachers: Number(row.teachers), students: Number(row.students) },
 });
 
+const ACTIVITY_TABLES = [
+  'grade_score_changes',
+  'grade_scores',
+  'grade_imports',
+  'grade_items',
+  'submission_reviews',
+  'submission_attempt_files',
+  'submission_attempts',
+  'submissions',
+  'activity_files',
+  'activities',
+  'attendance_records',
+  'conduct_followups',
+  'conduct_reports',
+  'meeting_invitees',
+  'meetings',
+  'calendar_events',
+  'message_reads',
+  'message_attachments',
+  'messages',
+  'message_threads',
+  'notifications',
+  'post_reactions',
+  'post_comments',
+  'posts',
+  'staff_chat_attachments',
+  'staff_chat_reads',
+  'staff_chat_messages',
+  'payment_allocations',
+  'payments',
+  'charges',
+];
+
 const SCHOOL_COLUMNS = `s.id, s.name, s.slug, s.plan, s.status, s.timezone, s.logo_file_id, s.created_at,
   (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role = 'ADMIN' AND u.deleted_at IS NULL) AS admins,
   (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role = 'TEACHER' AND u.deleted_at IS NULL) AS teachers,
@@ -154,9 +187,15 @@ export class PlatformRepository {
 
   async resetSchoolSettings(schoolId) {
     const [row] = await this.rows('SELECT settings FROM schools WHERE id = ?', [schoolId]);
-    await this.setSchoolLogo(schoolId, null);
-    await this.db.execute('UPDATE schools SET settings = NULL WHERE id = ?', [schoolId]);
-    return typeof row?.settings === 'string' ? JSON.parse(row.settings) : (row?.settings ?? null);
+    const deleted = {};
+    for (const table of ACTIVITY_TABLES) {
+      const [result] = await this.db.execute(`DELETE FROM ${table} WHERE school_id = ?`, [schoolId]);
+      if (result.affectedRows) deleted[table] = result.affectedRows;
+    }
+    await this.db.execute('UPDATE schools SET logo_file_id = NULL, settings = NULL WHERE id = ?', [schoolId]);
+    const [files] = await this.db.execute('UPDATE files SET deleted_at = CURRENT_TIMESTAMP WHERE school_id = ? AND deleted_at IS NULL', [schoolId]);
+    if (files.affectedRows) deleted.files = files.affectedRows;
+    return { settings: typeof row?.settings === 'string' ? JSON.parse(row.settings) : (row?.settings ?? null), deleted };
   }
 
   async listSchoolAdmins(schoolId) {

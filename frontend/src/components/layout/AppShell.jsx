@@ -212,7 +212,9 @@ export function AppShell() {
       <header
         className={cn(
           'relative z-30 flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:px-4',
-          premium ? 'premium-rise border-white/10 bg-[#0a121d]/75 backdrop-blur-xl' : 'border-zinc-300 bg-white',
+          premium
+            ? 'premium-night premium-rise border-b-2 border-cyan-400 bg-[linear-gradient(90deg,#030b1c_0%,#041431_55%,#06214d_100%)] shadow-[0_2px_14px_-2px_rgba(34,211,238,.55)]'
+            : 'border-zinc-300 bg-white',
         )}
       >
         <button
@@ -237,7 +239,7 @@ export function AppShell() {
           className={cn(
             'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform]',
             premium
-              ? 'border-white/10 bg-[linear-gradient(180deg,rgba(14,26,41,.94)_0%,rgba(8,16,27,.96)_100%)] shadow-[inset_-1px_0_0_rgba(103,232,249,.08)] backdrop-blur-xl duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              ? 'premium-night border-r-2 border-cyan-400 bg-[radial-gradient(90%_55%_at_100%_35%,rgba(16,110,220,.6)_0%,transparent_70%),linear-gradient(180deg,#05112b_0%,#030a1d_100%)] shadow-[2px_0_14px_-2px_rgba(34,211,238,.45)] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : 'border-zinc-300 bg-[linear-gradient(180deg,#f7fafe_0%,#fdf9f3_55%,#fdf3e6_100%)] duration-200',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
@@ -316,7 +318,7 @@ export function AppShell() {
           <div
             className={cn(
               'flex shrink-0 items-center justify-center border-t px-8 py-5',
-              premium ? 'border-white/10 bg-[linear-gradient(180deg,#eefaff_0%,#c4ecf5_100%)]' : 'border-zinc-200',
+              premium ? 'border-t-2 border-cyan-400 bg-[#fdf6ea]' : 'border-zinc-200',
               collapsed && 'md:px-2 md:py-3',
             )}
           >

@@ -94,7 +94,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
       <div
         ref={cardRef}
         className={cn(
-          'relative w-full max-w-sm overflow-hidden rounded-[28px] border border-white/20 bg-white/[.07] p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,.65),inset_0_1px_0_rgba(255,255,255,.18)] backdrop-blur-xl sm:p-9',
+          'relative w-full max-w-sm overflow-hidden rounded-[28px] border border-white/20 bg-[linear-gradient(180deg,#eef4f5_0%,#d6ecf0_11%,#82c4d0_25%,#2f8599_39%,#134152_55%,#0c2b38_78%,#0a2230_100%)] px-7 pt-5 pb-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,.7),inset_0_1px_0_rgba(255,255,255,.5)] sm:px-9 sm:pb-9',
           leaving ? 'invisible' : 'plg-card',
         )}
       >
@@ -104,15 +104,13 @@ export function PremiumLogin({ schoolName, form, leaving }) {
         />
 
         <div className="plg-glow pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden sm:h-60" aria-hidden>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(244,251,255,.97)_0%,rgba(214,244,251,.9)_32%,rgba(56,204,236,.55)_60%,rgba(34,211,238,0)_100%)]" />
-          <div className="absolute inset-x-0 bottom-6 mx-auto h-24 w-3/4 rounded-full bg-cyan-400/35 blur-2xl" />
           <div className="plg-sheen absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)]" />
         </div>
 
         <div className="relative flex flex-col items-center text-center">
           <img src={logo} alt="EDUBIT · Educación inteligente" className="plg-logo h-auto w-56 max-w-full sm:w-64" style={delay(180)} />
           <h1
-            className="plg-rise mt-6 text-[34px] leading-tight font-semibold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(8,47,73,.55)] sm:text-4xl"
+            className="plg-rise mt-9 text-[40px] leading-tight font-semibold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(8,47,73,.45)] sm:mt-10 sm:text-[44px]"
             style={delay(300)}
           >
             Iniciar sesión
@@ -190,7 +188,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
               type="submit"
               disabled={submitting}
               onClick={pulse}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(180deg,#5eead4_0%,#22d3ee_45%,#0ea5e9_100%)] text-base font-semibold text-[#06202b] shadow-[0_0_24px_-2px_rgba(34,211,238,.75),inset_0_1px_0_rgba(255,255,255,.55)] transition hover:shadow-[0_0_36px_2px_rgba(34,211,238,.85),inset_0_1px_0_rgba(255,255,255,.55)] hover:brightness-110 active:scale-[.98] focus-visible:ring-4 focus-visible:ring-cyan-300/40 focus-visible:outline-none disabled:opacity-85"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(180deg,#2bb3cc_0%,#1a8fb8_55%,#1474a6_100%)] text-base font-semibold text-[#05202d] shadow-[0_0_22px_-4px_rgba(34,190,220,.65),inset_0_1px_0_rgba(255,255,255,.35)] transition hover:shadow-[0_0_30px_-2px_rgba(34,190,220,.8),inset_0_1px_0_rgba(255,255,255,.45)] hover:brightness-110 active:scale-[.98] focus-visible:ring-4 focus-visible:ring-cyan-300/40 focus-visible:outline-none disabled:opacity-85"
             >
               {submitting && <Loader2 className="size-5 animate-spin" aria-hidden />}
               Entrar
@@ -198,7 +196,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
           </div>
         </form>
 
-        <p style={delay(680)} className="plg-rise relative mt-6 text-center text-xs leading-relaxed text-slate-300/80">
+        <p style={delay(680)} className="plg-rise relative mt-6 text-center text-xs leading-relaxed text-[#4f9fb2]">
           ¿Olvidaste tu contraseña? Pide a la administración de tu colegio que la restablezca.
         </p>
       </div>

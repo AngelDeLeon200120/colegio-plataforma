@@ -6,14 +6,22 @@ import { GlassBackdrop, GlassWelcome } from './GlassBackdrop';
 import { shatterGlass } from './glassShatter';
 
 const STYLES = `
-@keyframes plg-card { from { opacity: 0; transform: translateY(22px) scale(.97); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes plg-card { from { opacity: 0; transform: translateY(24px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes plg-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes plg-logo { from { opacity: 0; transform: translateY(-10px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes plg-glow { from { opacity: 0; } to { opacity: 1; } }
+@keyframes plg-sheen { 0%, 62% { transform: translateX(-120%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
 @keyframes plg-ring { from { transform: translate(-50%, -50%) scale(.4); opacity: .95; } to { transform: translate(-50%, -50%) scale(9); opacity: 0; } }
 @keyframes plg-core { from { transform: translate(-50%, -50%) scale(.6); opacity: .9; } to { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } }
-.plg-card { animation: plg-card .8s cubic-bezier(.22,1,.36,1) both; }
+.plg-card { animation: plg-card .9s cubic-bezier(.16,1,.3,1) both; will-change: transform, opacity; }
+.plg-rise { animation: plg-rise .7s cubic-bezier(.16,1,.3,1) both; }
+.plg-logo { animation: plg-logo .9s cubic-bezier(.16,1,.3,1) both; }
+.plg-glow { animation: plg-glow 1.1s ease-out both; }
+.plg-sheen { animation: plg-sheen 7s cubic-bezier(.45,0,.25,1) 1.4s infinite; }
 .plg-ring { animation: plg-ring .95s cubic-bezier(.2,.7,.3,1) both; }
 .plg-core { animation: plg-core .5s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .plg-card { animation: none; }
+  .plg-card, .plg-rise, .plg-logo, .plg-glow, .plg-sheen { animation: none; }
 }
 `;
 
@@ -22,9 +30,11 @@ const inputClass =
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function GlassField({ id, label, error, children }) {
+const delay = (ms) => ({ animationDelay: `${ms}ms` });
+
+function GlassField({ id, label, error, wait, children }) {
   return (
-    <div className="space-y-1.5">
+    <div className="plg-rise space-y-1.5" style={delay(wait)}>
       <label htmlFor={id} className="block text-sm font-medium text-slate-200">
         {label}
       </label>
@@ -37,7 +47,7 @@ function GlassField({ id, label, error, children }) {
 function Ripple({ x, y, onDone }) {
   return (
     <div className="pointer-events-none fixed z-50" style={{ left: x, top: y }} aria-hidden>
-      <span className="plg-core absolute size-14 rounded-full bg-cyan-200/60 blur-md" />
+      <span className="plg-core absolute size-16 rounded-full bg-[radial-gradient(circle,rgba(165,243,252,.75)_0%,rgba(34,211,238,.25)_45%,transparent_70%)]" />
       {[0, 130, 260].map((wait) => (
         <span
           key={wait}
@@ -84,8 +94,8 @@ export function PremiumLogin({ schoolName, form, leaving }) {
       <div
         ref={cardRef}
         className={cn(
-          'relative w-full max-w-sm rounded-[28px] border border-white/20 bg-white/[.07] p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,.65),inset_0_1px_0_rgba(255,255,255,.18)] backdrop-blur-xl transition-opacity duration-150 sm:p-9',
-          leaving ? 'opacity-0' : 'plg-card',
+          'relative w-full max-w-sm overflow-hidden rounded-[28px] border border-white/20 bg-white/[.07] p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,.65),inset_0_1px_0_rgba(255,255,255,.18)] backdrop-blur-xl sm:p-9',
+          leaving ? 'invisible' : 'plg-card',
         )}
       >
         <div
@@ -93,12 +103,20 @@ export function PremiumLogin({ schoolName, form, leaving }) {
           aria-hidden
         />
 
+        <div className="plg-glow pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden sm:h-60" aria-hidden>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(244,251,255,.97)_0%,rgba(214,244,251,.9)_32%,rgba(56,204,236,.55)_60%,rgba(34,211,238,0)_100%)]" />
+          <div className="absolute inset-x-0 bottom-6 mx-auto h-24 w-3/4 rounded-full bg-cyan-400/35 blur-2xl" />
+          <div className="plg-sheen absolute inset-y-0 left-0 w-1/3 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)]" />
+        </div>
+
         <div className="relative flex flex-col items-center text-center">
-          <span className="rounded-2xl bg-white/95 px-4 py-2.5 shadow-[0_0_30px_-4px_rgba(103,232,249,.45)]">
-            <img src={logo} alt="EDUBIT · Educación inteligente" className="h-11 w-auto sm:h-12" />
-          </span>
-          <h1 className="mt-6 text-[34px] leading-tight font-semibold tracking-tight text-white sm:text-4xl">Iniciar sesión</h1>
-          {schoolName && <p className="mt-1.5 text-sm font-medium tracking-wide text-cyan-200/80">{schoolName}</p>}
+          <img src={logo} alt="EDUBIT · Educación inteligente" className="plg-logo h-auto w-56 max-w-full sm:w-64" style={delay(180)} />
+          <h1
+            className="plg-rise mt-6 text-[34px] leading-tight font-semibold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(8,47,73,.55)] sm:text-4xl"
+            style={delay(300)}
+          >
+            Iniciar sesión
+          </h1>
         </div>
 
         <form onSubmit={onSubmit} noValidate className="relative mt-7 space-y-4">
@@ -110,7 +128,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
           )}
 
           {!hostSchool && (
-            <GlassField id={ids.school} label="Código del colegio" error={fieldError('schoolSlug')}>
+            <GlassField id={ids.school} label="Código del colegio" error={fieldError('schoolSlug')} wait={380}>
               <input
                 id={ids.school}
                 name="schoolSlug"
@@ -127,7 +145,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
             </GlassField>
           )}
 
-          <GlassField id={ids.email} label="Correo electrónico" error={fieldError('email')}>
+          <GlassField id={ids.email} label="Correo electrónico" error={fieldError('email')} wait={450}>
             <input
               id={ids.email}
               name="email"
@@ -142,7 +160,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
             />
           </GlassField>
 
-          <GlassField id={ids.password} label="Contraseña" error={fieldError('password')}>
+          <GlassField id={ids.password} label="Contraseña" error={fieldError('password')} wait={520}>
             <div className="relative">
               <input
                 id={ids.password}
@@ -167,12 +185,12 @@ export function PremiumLogin({ schoolName, form, leaving }) {
             </div>
           </GlassField>
 
-          <div className="pt-2">
+          <div className="plg-rise pt-2" style={delay(600)}>
             <button
               type="submit"
               disabled={submitting}
               onClick={pulse}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(180deg,#5eead4_0%,#22d3ee_45%,#0ea5e9_100%)] text-base font-semibold text-[#06202b] shadow-[0_0_24px_-2px_rgba(34,211,238,.75),inset_0_1px_0_rgba(255,255,255,.55)] transition hover:shadow-[0_0_36px_2px_rgba(34,211,238,.85),inset_0_1px_0_rgba(255,255,255,.55)] hover:brightness-110 focus-visible:ring-4 focus-visible:ring-cyan-300/40 focus-visible:outline-none disabled:opacity-85"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[linear-gradient(180deg,#5eead4_0%,#22d3ee_45%,#0ea5e9_100%)] text-base font-semibold text-[#06202b] shadow-[0_0_24px_-2px_rgba(34,211,238,.75),inset_0_1px_0_rgba(255,255,255,.55)] transition hover:shadow-[0_0_36px_2px_rgba(34,211,238,.85),inset_0_1px_0_rgba(255,255,255,.55)] hover:brightness-110 active:scale-[.98] focus-visible:ring-4 focus-visible:ring-cyan-300/40 focus-visible:outline-none disabled:opacity-85"
             >
               {submitting && <Loader2 className="size-5 animate-spin" aria-hidden />}
               Entrar
@@ -180,7 +198,7 @@ export function PremiumLogin({ schoolName, form, leaving }) {
           </div>
         </form>
 
-        <p className="relative mt-6 text-center text-xs leading-relaxed text-slate-300/80">
+        <p style={delay(680)} className="plg-rise relative mt-6 text-center text-xs leading-relaxed text-slate-300/80">
           ¿Olvidaste tu contraseña? Pide a la administración de tu colegio que la restablezca.
         </p>
       </div>

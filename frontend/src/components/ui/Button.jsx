@@ -23,6 +23,7 @@ export function Button({ variant = 'secondary', size = 'md', loading = false, cl
         'inline-flex shrink-0 items-center justify-center rounded-full font-medium tracking-wide whitespace-nowrap transition-all',
         'focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-1 focus-visible:outline-none',
         'disabled:pointer-events-none disabled:opacity-50',
+        '[:root[data-plan=premium]_&]:duration-200 [:root[data-plan=premium]_&]:active:scale-[.97]',
         variants[variant],
         sizes[size],
         className,

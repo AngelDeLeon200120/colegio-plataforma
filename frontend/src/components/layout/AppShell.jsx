@@ -108,9 +108,14 @@ function SchoolBadge({ name, premium, logoFileId }) {
         className={cn(
           'flex shrink-0 items-center justify-center overflow-hidden rounded-full text-white',
           showLogo ? 'size-12' : 'size-8',
-          showLogo ? cn('border-2 bg-white', premium ? 'border-[#c9973f]' : 'border-brand-600') : premium ? 'text-[#0b2a21]' : 'bg-brand-600',
+          showLogo
+            ? premium
+              ? 'border-2 border-cyan-300/70 bg-[#fff] shadow-[0_0_16px_-2px_rgba(34,211,238,.65)]'
+              : 'border-2 border-brand-600 bg-white'
+            : premium
+              ? 'bg-[linear-gradient(180deg,#67e8f9_0%,#0891b2_100%)] text-[#04202b] shadow-[0_0_16px_-2px_rgba(34,211,238,.7)]'
+              : 'bg-brand-600',
         )}
-        style={premium && !showLogo ? { background: 'linear-gradient(180deg, #e2b25c 0%, #b07a2a 100%)' } : undefined}
       >
         {showLogo ? (
           <img src={logoUrl} alt={`Logo de ${name}`} className="size-full object-cover" onError={() => setFailedUrl(logoUrl)} />
@@ -118,10 +123,7 @@ function SchoolBadge({ name, premium, logoFileId }) {
           <GraduationCap className="size-[18px]" />
         )}
       </span>
-      <p
-        className="line-clamp-2 text-[17px] leading-tight break-words text-zinc-700 sm:text-lg"
-        style={premium ? { fontFamily: "Georgia, 'Times New Roman', serif" } : undefined}
-      >
+      <p className={cn('line-clamp-2 text-[17px] leading-tight break-words sm:text-lg', premium ? 'font-medium tracking-tight text-white' : 'text-zinc-700')}>
         {name}
       </p>
     </div>
@@ -165,6 +167,20 @@ export function AppShell() {
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
+  const mainRef = useRef(null);
+  const firstPath = useRef(pathname);
+  useEffect(() => {
+    if (!premium || pathname === firstPath.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    firstPath.current = null;
+    mainRef.current?.animate(
+      [
+        { opacity: 0, transform: 'translateY(8px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+  }, [premium, pathname]);
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     if (premium) root.dataset.plan = 'premium';
@@ -196,7 +212,7 @@ export function AppShell() {
       <header
         className={cn(
           'relative z-30 flex h-16 shrink-0 items-center gap-2 border-b px-2 sm:px-4',
-          premium ? 'premium-rise border-[#e2b25c]/70 bg-[#faf6ee]' : 'border-zinc-300 bg-white',
+          premium ? 'premium-rise border-white/10 bg-[#0a121d]/75 backdrop-blur-xl' : 'border-zinc-300 bg-white',
         )}
       >
         <button
@@ -219,10 +235,10 @@ export function AppShell() {
 
         <aside
           className={cn(
-            'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform] duration-200',
+            'z-40 flex shrink-0 flex-col overflow-y-auto border-r transition-[width,transform]',
             premium
-              ? 'border-r-[3px] border-[#e2b25c] bg-[linear-gradient(180deg,#0f3a2e_0%,#0a2a21_100%)]'
-              : 'border-zinc-300 bg-[linear-gradient(180deg,#f7fafe_0%,#fdf9f3_55%,#fdf3e6_100%)]',
+              ? 'border-white/10 bg-[linear-gradient(180deg,rgba(14,26,41,.94)_0%,rgba(8,16,27,.96)_100%)] shadow-[inset_-1px_0_0_rgba(103,232,249,.08)] backdrop-blur-xl duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : 'border-zinc-300 bg-[linear-gradient(180deg,#f7fafe_0%,#fdf9f3_55%,#fdf3e6_100%)] duration-200',
             'fixed top-16 bottom-0 left-0 w-72 md:static md:translate-x-0',
             mobileOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full',
             collapsed ? 'md:w-[72px]' : 'md:w-72',
@@ -233,9 +249,9 @@ export function AppShell() {
               <span
                 aria-hidden="true"
                 className={cn(
-                  'pointer-events-none absolute right-3 left-0 rounded-r-full border border-l-0 border-emerald-300/30 bg-gradient-to-r from-emerald-400/25 via-white/10 to-white/5 backdrop-blur-md',
-                  'shadow-[inset_3px_0_0_#34d399,inset_0_1px_0_rgba(255,255,255,0.18),0_0_22px_rgba(52,211,153,0.45)]',
-                  pill.animate && 'transition-[top,height] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none',
+                  'pointer-events-none absolute right-3 left-0 rounded-r-full border border-l-0 border-cyan-300/30 bg-gradient-to-r from-cyan-400/25 via-white/10 to-white/5',
+                  'shadow-[inset_3px_0_0_#22d3ee,inset_0_1px_0_rgba(255,255,255,0.18),0_0_22px_rgba(34,211,238,0.4)]',
+                  pill.animate && 'transition-[top,height] duration-[420ms] ease-[cubic-bezier(0.22,1.2,0.36,1)] motion-reduce:transition-none',
                 )}
                 style={{ top: pill.top, height: pill.height }}
               />
@@ -258,13 +274,16 @@ export function AppShell() {
                     locked
                       ? cn('text-zinc-400 hover:bg-white/70', isActive(item) && 'bg-zinc-100')
                       : premium
-                        ? cn('text-[#d9e3dc]', glowing ? 'text-white' : 'hover:bg-white/5 hover:text-white')
+                        ? cn(
+                            'text-slate-300 transition-[color,background-color,padding] duration-300',
+                            glowing ? 'text-white' : 'hover:bg-white/5 hover:pl-7 hover:text-white',
+                          )
                         : cn('text-zinc-700 hover:bg-white/70', isActive(item) && 'bg-brand-100/80 text-brand-700 hover:bg-brand-100'),
                   )}
                 >
                   <span className="relative shrink-0">
                     <item.icon
-                      className={cn('size-5 transition-[color,filter] duration-300', glowing && 'text-emerald-300 drop-shadow-[0_0_6px_rgba(52,211,153,0.9)]')}
+                      className={cn('size-5 transition-[color,filter] duration-300', glowing && 'text-cyan-300 drop-shadow-[0_0_6px_rgba(34,211,238,0.9)]')}
                     />
                     {collapsed && badges[item.to] > 0 && <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500 max-md:hidden" />}
                   </span>
@@ -283,7 +302,7 @@ export function AppShell() {
                     <span
                       className={cn(
                         'rounded-full px-2 text-[11px] font-medium tabular-nums',
-                        premium ? 'bg-[#e2b25c] text-[#0b2a21]' : 'bg-brand-600 text-white',
+                        premium ? 'bg-cyan-400 text-[#04202b] shadow-[0_0_10px_-1px_rgba(34,211,238,.8)]' : 'bg-brand-600 text-white',
                         collapsed && 'md:hidden',
                       )}
                     >
@@ -297,7 +316,7 @@ export function AppShell() {
           <div
             className={cn(
               'flex shrink-0 items-center justify-center border-t px-8 py-5',
-              premium ? 'border-[#e2b25c] bg-[#faf6ee]' : 'border-zinc-200',
+              premium ? 'border-white/10 bg-[linear-gradient(180deg,#eefaff_0%,#c4ecf5_100%)]' : 'border-zinc-200',
               collapsed && 'md:px-2 md:py-3',
             )}
           >
@@ -306,6 +325,7 @@ export function AppShell() {
         </aside>
 
         <main
+          ref={mainRef}
           className={cn('flex min-h-0 min-w-0 flex-1 flex-col', premium ? 'premium-rise' : 'bg-cover bg-center bg-no-repeat')}
           style={premium ? undefined : { backgroundImage: `url(${fondoEstandar})` }}
         >

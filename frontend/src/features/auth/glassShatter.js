@@ -1,7 +1,7 @@
 const PARTICLE_COLORS = ['#ffffff', '#cffafe', '#67e8f9', '#22d3ee', '#60a5fa', '#3b82f6', '#c4b5fd'];
 const FOCAL = 900;
 const DRAG = 1.3;
-const DURATION = 1.2;
+const DURATION = 1.1;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -10,17 +10,6 @@ function unitVector() {
   const angle = rand(0, Math.PI * 2);
   const r = Math.sqrt(1 - z * z);
   return [r * Math.cos(angle), r * Math.sin(angle), z];
-}
-
-function rotate(v, k, angle) {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const dot = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
-  return [
-    v[0] * c + (k[1] * v[2] - k[2] * v[1]) * s + k[0] * dot * (1 - c),
-    v[1] * c + (k[2] * v[0] - k[0] * v[2]) * s + k[1] * dot * (1 - c),
-    v[2] * c + (k[0] * v[1] - k[1] * v[0]) * s + k[2] * dot * (1 - c),
-  ];
 }
 
 function outward(x, y, origin, reach) {
@@ -104,25 +93,60 @@ function makeParticles(rect, origin, reach) {
 
 const travel = (seconds) => (1 - Math.exp(-DRAG * seconds)) / DRAG;
 
+const smooth = (value) => {
+  const x = Math.min(Math.max(value, 0), 1);
+  return x * x * (3 - 2 * x);
+};
+
+function matrix(k, angle) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const t = 1 - c;
+  const [x, y, z] = k;
+  return [
+    t * x * x + c,
+    t * x * y - s * z,
+    t * x * z + s * y,
+    t * x * y + s * z,
+    t * y * y + c,
+    t * y * z - s * x,
+    t * x * z - s * y,
+    t * y * z + s * x,
+    t * z * z + c,
+  ];
+}
+
+function makeSprite(color) {
+  const size = 64;
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const g = sprite.getContext('2d');
+  const gradient = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, '#ffffff');
+  gradient.addColorStop(0.14, color);
+  gradient.addColorStop(0.32, `${color}55`);
+  gradient.addColorStop(1, `${color}00`);
+  g.fillStyle = gradient;
+  g.fillRect(0, 0, size, size);
+  return sprite;
+}
+
 export function shatterGlass(canvas, rect, origin) {
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = window.innerWidth;
   const height = window.innerHeight;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
   const vx = width / 2;
   const vy = height / 2;
   const reach = Math.hypot(rect.width, rect.height);
   const shards = makeShards(rect, origin, reach);
   const particles = makeParticles(rect, origin, reach);
-
-  const project = (x, y, z) => {
-    const depth = FOCAL - z;
-    if (depth < 80) return null;
-    const scale = FOCAL / depth;
-    return [vx + (x - vx) * scale, vy + (y - vy) * scale, scale];
-  };
+  const sprites = new Map(PARTICLE_COLORS.map((color) => [color, makeSprite(color)]));
+  const glare = makeSprite('#67e8f9');
+  const ring = Math.max(width, height) * 0.8;
 
   let frame = 0;
   let start = 0;
@@ -130,51 +154,53 @@ export function shatterGlass(canvas, rect, origin) {
   const draw = (now) => {
     if (!start) start = now;
     const t = (now - start) / 1000;
-    const fade = 1 - Math.min(Math.max((t - 0.6) / (DURATION - 0.6), 0), 1);
+    const fade = 1 - smooth((t - 0.45) / (DURATION - 0.45));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    if (t < 0.35) {
-      const k = t / 0.35;
+    if (t < 0.4) {
+      const k = smooth(t / 0.4);
       const radius = 60 + k * reach;
-      const flash = ctx.createRadialGradient(origin.x, origin.y, 0, origin.x, origin.y, radius);
-      flash.addColorStop(0, `rgba(207,250,254,${0.75 * (1 - k)})`);
-      flash.addColorStop(1, 'rgba(34,211,238,0)');
-      ctx.fillStyle = flash;
-      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 0.7 * (1 - k);
+      ctx.drawImage(glare, origin.x - radius, origin.y - radius, radius * 2, radius * 2);
+      ctx.globalAlpha = 1;
     }
 
-    if (t < 0.7) {
-      const k = t / 0.7;
+    if (t < 0.75) {
+      const k = 1 - (1 - t / 0.75) ** 3;
       ctx.beginPath();
-      ctx.arc(origin.x, origin.y, 30 + k * Math.max(width, height) * 0.8, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(103,232,249,${0.7 * (1 - k)})`;
+      ctx.arc(origin.x, origin.y, 30 + k * ring, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(103,232,249,${0.65 * (1 - k)})`;
       ctx.lineWidth = 3 * (1 - k) + 1;
       ctx.stroke();
     }
 
     ctx.lineJoin = 'round';
+    ctx.lineWidth = 1;
     for (const shard of shards) {
       const lt = Math.max(0, t - shard.delay);
       const d = travel(lt);
-      const angle = shard.spin * d;
+      const m = matrix(shard.axis, shard.spin * d);
       const px = shard.cx + shard.vel[0] * d;
       const py = shard.cy + shard.vel[1] * d;
       const pz = shard.vel[2] * d;
-      const normal = rotate([0, 0, 1], shard.axis, angle);
-      const edge = 1 - Math.abs(normal[2]);
-      const pts = [];
-      for (const v of shard.verts) {
-        const r = rotate(v, shard.axis, angle);
-        const p = project(px + r[0], py + r[1], pz + r[2]);
-        if (!p) break;
-        pts.push(p);
-      }
-      if (pts.length < 3) continue;
+      const edge = 1 - Math.abs(m[8]);
       ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      ctx.lineTo(pts[1][0], pts[1][1]);
-      ctx.lineTo(pts[2][0], pts[2][1]);
+      let visible = true;
+      for (let i = 0; i < 3; i += 1) {
+        const [a, b, c] = shard.verts[i];
+        const depth = FOCAL - (pz + m[6] * a + m[7] * b + m[8] * c);
+        if (depth < 80) {
+          visible = false;
+          break;
+        }
+        const scale = FOCAL / depth;
+        const x = vx + (px + m[0] * a + m[1] * b + m[2] * c - vx) * scale;
+        const y = vy + (py + m[3] * a + m[4] * b + m[5] * c - vy) * scale;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      if (!visible) continue;
       ctx.closePath();
       if (shard.glow && lt > 0) {
         ctx.globalCompositeOperation = 'lighter';
@@ -186,7 +212,6 @@ export function shatterGlass(canvas, rect, origin) {
         ctx.fill();
       }
       ctx.strokeStyle = `rgba(255,255,255,${(lt > 0 ? 0.4 + 0.55 * edge : 0.55) * fade})`;
-      ctx.lineWidth = 1;
       ctx.stroke();
     }
 
@@ -195,19 +220,15 @@ export function shatterGlass(canvas, rect, origin) {
       const lt = t - particle.delay;
       if (lt <= 0) continue;
       const d = travel(lt);
-      const p = project(particle.x + particle.vel[0] * d, particle.y + particle.vel[1] * d, particle.vel[2] * d);
-      if (!p) continue;
-      const twinkle = 0.65 + 0.35 * Math.sin(lt * particle.flicker);
-      const radius = particle.size * p[2];
-      ctx.fillStyle = particle.color;
-      ctx.globalAlpha = 0.18 * twinkle * fade;
-      ctx.beginPath();
-      ctx.arc(p[0], p[1], radius * 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = twinkle * fade;
-      ctx.beginPath();
-      ctx.arc(p[0], p[1], radius, 0, Math.PI * 2);
-      ctx.fill();
+      const depth = FOCAL - particle.vel[2] * d;
+      if (depth < 80) continue;
+      const scale = FOCAL / depth;
+      const x = vx + (particle.x + particle.vel[0] * d - vx) * scale;
+      const y = vy + (particle.y + particle.vel[1] * d - vy) * scale;
+      const size = particle.size * scale * 7;
+      if (x < -size || y < -size || x > width + size || y > height + size) continue;
+      ctx.globalAlpha = (0.65 + 0.35 * Math.sin(lt * particle.flicker)) * fade;
+      ctx.drawImage(sprites.get(particle.color), x - size / 2, y - size / 2, size, size);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';

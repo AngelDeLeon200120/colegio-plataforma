@@ -292,7 +292,7 @@ Con **Test** debe salir todo en verde; luego **Connect**. Para cambiar datos de 
 La conexión **LOCAL** de TablePlus (`127.0.0.1`, puerto `3399`) es la base de desarrollo de la computadora: solo responde con la plataforma local encendida (acceso "Levantar").
 
 ### Plan de cada colegio (Estándar o Premium)
-El plan está en la columna `schools.plan` (migración 015). Todos empiezan en Estándar. Premium cambia la presentación, no lo que se puede hacer: la página de inicio de sesión (verde, crema y dorado, con animación al cargar y al entrar; aparece al escribir el código de ese colegio) y los colores dentro de la plataforma (menú verde oscuro, detalles dorados, fondo crema y títulos con letra serif). Las personas ya conectadas ven el cambio la próxima vez que inicien sesión o recarguen la página.
+El plan está en la columna `schools.plan` (migración 015). Todos empiezan en Estándar. Premium cambia la presentación, no lo que se puede hacer: la página de inicio de sesión (tarjeta de vidrio sobre fondo oscuro con el logo de EDUBIT, ondas de luz al pulsar Entrar y la tarjeta que estalla en fragmentos al entrar; aparece al escribir el código de ese colegio) y toda la plataforma por dentro con el mismo estilo de vidrio oscuro y detalles cian: menús, tablas, formularios, tarjetas y ventanas, con transiciones suaves entre páginas y al abrir menús y ventanas. Si el equipo tiene activada la opción de reducir movimiento, no hay animaciones. Al imprimir (boletas y recibos) se usan los colores claros de siempre. Las personas ya conectadas ven el cambio la próxima vez que inicien sesión o recarguen la página.
 
 Qué incluye cada plan:
 

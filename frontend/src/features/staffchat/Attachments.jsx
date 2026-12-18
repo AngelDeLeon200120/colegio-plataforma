@@ -52,7 +52,42 @@ export function checkFiles(current, incoming) {
   return { accepted, problem };
 }
 
+const FILE_HINTS = [
+  { label: 'PDF', glyph: <path d="M9 24c4-2 6-6 6-10 0-2-2-2-2 0 0 4 4 8 8 8 2 0 2-2 0-2-4 0-9 1-12 4Z" /> },
+  { label: 'DOC', glyph: <path d="M10 16v-2h10v2M15 14v10M13 24h4" /> },
+  { label: 'XLS', glyph: <path d="M9 15h5M16 15h5M9 19h5M16 19h5M9 23h5M16 23h5" /> },
+  { label: 'JPG', glyph: <path d="m8 24 5-7 3 4 2-2 4 5ZM19 14.5h.01" /> },
+  { label: 'MP4', glyph: <path d="M15 13.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM13.75 17v4l3.25-2Z" /> },
+  { label: 'ETC', glyph: <path d="M9 14h12M9 17.5h12M9 21h12M9 24.5h7" /> },
+];
+
+export function FileTypeHints({ onClick, disabled, className }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn('flex min-w-0 flex-1 items-center gap-1.5 text-zinc-300 disabled:opacity-50', className)}
+    >
+      {FILE_HINTS.map(({ label, glyph }) => (
+        <svg key={label} viewBox="0 0 28 30" className="h-8 w-7 shrink" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 11v15a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8l-6-6" strokeWidth="1" />
+          <path d="M20 2v6h6" strokeWidth="1" />
+          <rect x="0" y="1" width="18" height="9" rx="1.5" fill="currentColor" stroke="none" />
+          <text x="9" y="7.9" textAnchor="middle" fontSize="6.5" fontWeight="700" className="fill-white" stroke="none">
+            {label}
+          </text>
+          {glyph}
+        </svg>
+      ))}
+    </button>
+  );
+}
+
 /** Archivos elegidos antes de enviar, con miniatura de las fotos. */
+
 export function PendingFiles({ files, onRemove, disabled }) {
   if (!files.length) return null;
   return (

@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, Paperclip, Send, Trash2, UserMinus, UserPlus, Users } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/features/auth/store';
 import { cn } from '@/lib/cn';
-import { CHAT_EXTENSIONS, DropOverlay, MessageAttachments, PendingFiles, checkFiles } from './Attachments';
+import { CHAT_EXTENSIONS, DropOverlay, FileTypeHints, MessageAttachments, PendingFiles, checkFiles } from './Attachments';
 import {
   useDeleteStaffMessage,
   useMarkStaffChatRead,
@@ -27,7 +27,15 @@ const timeFormat = new Intl.DateTimeFormat('es-GT', {
   minute: '2-digit',
 });
 
+const narrowScreen = window.matchMedia('(max-width: 639.98px)');
+const isNarrow = () => narrowScreen.matches;
+const watchNarrow = (onChange) => {
+  narrowScreen.addEventListener('change', onChange);
+  return () => narrowScreen.removeEventListener('change', onChange);
+};
+
 function dayLabel(date) {
+
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
@@ -120,6 +128,7 @@ export function StaffChatPage() {
   const [fileProblem, setFileProblem] = useState(null);
   const [progress, setProgress] = useState(null);
   const [dragging, setDragging] = useState(false);
+  const narrow = useSyncExternalStore(watchNarrow, isNarrow);
   const fileInput = useRef(null);
 
   const addFiles = (incoming) => {
@@ -359,7 +368,7 @@ export function StaffChatPage() {
           )}
           {fileProblem && <p className="bg-white px-4 pt-2 text-xs text-red-600 sm:px-6">{fileProblem}</p>}
           <form
-            className={cn('flex items-end gap-2 bg-white px-4 py-3 max-sm:px-2 sm:px-6'
+            className={cn('flex items-end gap-2 bg-white px-4 py-3 max-sm:flex-wrap max-sm:items-center max-sm:gap-y-1.5 max-sm:px-2 max-sm:pt-1.5 sm:px-6'
 , !files.length && 'border-t border-zinc-200')}
             onSubmit={(event) => {
               event.preventDefault();
@@ -387,6 +396,7 @@ export function StaffChatPage() {
             >
               <Paperclip className="size-5" />
             </button>
+            <FileTypeHints onClick={() => fileInput.current.click()} disabled={send.isPending} className="sm:hidden" />
             <textarea
               onPaste={(event) => {
                 // Pegar una captura o foto la adjunta
@@ -406,9 +416,9 @@ export function StaffChatPage() {
               }}
               rows={1}
               maxLength={4000}
-              placeholder={files.length ? 'Agrega un comentario (opcional)' : 'Escribe un mensaje o adjunta fotos, videos o archivos'}
+              placeholder={files.length ? 'Agrega un comentario (opcional)' : narrow ? 'Escribe un mensaje' : 'Escribe un mensaje o adjunta fotos, videos o archivos'}
               aria-label="Mensaje"
-              className="block max-h-40 min-h-10 min-w-0 flex-1 resize-y rounded-2xl border border-zinc-300 px-4 py-2 max-sm:px-3 text-sm focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
+              className="block max-h-40 min-h-10 min-w-0 flex-1 resize-y rounded-2xl border border-zinc-300 px-4 py-2 text-sm max-sm:order-last max-sm:min-h-14 max-sm:basis-full max-sm:py-4 max-sm:placeholder:text-center focus:border-brand-600 focus:ring-2 focus:ring-brand-100 focus:outline-none"
             />
             <Button type="submit" variant="primary" disabled={!text.trim() && !files.length} loading={send.isPending}>
               <Send className="size-4" /> <span className="max-sm:sr-only">Enviar</span>

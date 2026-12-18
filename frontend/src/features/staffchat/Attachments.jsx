@@ -72,7 +72,7 @@ export function FileTypeHints({ onClick, disabled, className }) {
       className={cn('flex min-w-0 flex-1 items-center gap-1.5 text-zinc-300 disabled:opacity-50', className)}
     >
       {FILE_HINTS.map(({ label, glyph }) => (
-        <svg key={label} viewBox="0 0 28 30" className="h-8 w-7 shrink" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg key={label} viewBox="0 0 28 30" className="h-6 w-5.5 shrink" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 11v15a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8l-6-6" strokeWidth="1" />
           <path d="M20 2v6h6" strokeWidth="1" />
           <rect x="0" y="1" width="18" height="9" rx="1.5" fill="currentColor" stroke="none" />

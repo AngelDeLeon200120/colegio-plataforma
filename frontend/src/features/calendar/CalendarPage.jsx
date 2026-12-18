@@ -346,7 +346,7 @@ function EntryDetails({ entry, canManage, onEdit, onClose }) {
 }
 
 export function CalendarPage() {
-  const [view, setView] = useState(() => (window.matchMedia('(min-width: 768px)').matches ? 'week' : 'day'));
+  const [view, setView] = useState(() => (window.matchMedia('(min-width: 768px)').matches ? 'week' : 'month'));
   const [anchor, setAnchor] = useState(() => new Date());
   const [show, setShow] = useState({ events: true, meetings: true, activities: true });
   const [dialog, setDialog] = useState(null); // { type: 'create', defaults } | { type: 'edit', event } | { type: 'view', entry }

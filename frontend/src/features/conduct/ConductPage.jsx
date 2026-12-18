@@ -315,7 +315,7 @@ export function ConductPage() {
         </p>
       )}
 
-      <div className="mt-5 flex border-b border-zinc-200" role="tablist" aria-label="Secciones">
+      <div className="mt-5 flex border-b border-zinc-200 max-sm:overflow-x-auto" role="tablist" aria-label="Secciones">
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -324,11 +324,12 @@ export function ConductPage() {
             aria-selected={tab === item.id}
             onClick={() => goTab(item.id)}
             className={cn(
-              '-mb-px flex items-center gap-2 border-b-4 px-4 py-3 text-sm font-medium',
+              '-mb-px flex items-center gap-2 border-b-4 px-4 py-3 text-sm font-medium max-sm:shrink-0 max-sm:grow max-sm:justify-center max-sm:gap-1 max-sm:px-2 max-sm:text-xs max-sm:whitespace-nowrap',
               tab === item.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-zinc-600 hover:bg-zinc-50',
             )}
           >
-            <item.icon className="size-4" /> {item.label}
+            <item.icon className="size-4 max-sm:hidden" /> {item.label}
+
             {item.id === 'followups' && pendingCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] text-white">{pendingCount}</span>}
           </button>
         ))}

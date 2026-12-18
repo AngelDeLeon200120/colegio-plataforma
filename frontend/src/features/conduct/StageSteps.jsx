@@ -8,15 +8,15 @@ import { CATEGORIES, SEVERITIES, STAGES } from './model';
 export function StageSteps({ count, className }) {
   const current = count === 0 ? 0 : ((count - 1) % 3) + 1;
   return (
-    <ol className={cn('flex flex-wrap items-center gap-1.5 text-xs', className)} aria-label="Etapas de los reportes">
+    <ol className={cn('flex flex-wrap items-center gap-1.5 text-xs max-sm:flex-col max-sm:items-stretch', className)} aria-label="Etapas de los reportes">
       {Object.values(STAGES).map((stage, index) => {
         const done = stage.step <= current;
         return (
           <li key={stage.step} className="flex items-center gap-1.5">
-            {index > 0 && <span className={cn('h-px w-4', done ? 'bg-zinc-500' : 'bg-zinc-300')} aria-hidden />}
+            {index > 0 && <span className={cn('h-px w-4 max-sm:hidden', done ? 'bg-zinc-500' : 'bg-zinc-300')} aria-hidden />}
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset',
+                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ring-1 ring-inset max-sm:w-full max-sm:items-start max-sm:gap-2 max-sm:rounded-lg max-sm:py-1.5',
                 stage.step === current
                   ? { blue: 'bg-blue-600 text-white ring-blue-600', amber: 'bg-amber-500 text-white ring-amber-500', red: 'bg-red-600 text-white ring-red-600' }[stage.tone]
                   : done
@@ -24,7 +24,8 @@ export function StageSteps({ count, className }) {
                     : 'bg-white text-zinc-400 ring-zinc-200',
               )}
             >
-              <span className="tabular-nums">{stage.step}</span> {stage.long}
+              <span className="tabular-nums max-sm:w-3 max-sm:shrink-0 max-sm:text-center">{stage.step}</span> {stage.long}
+
             </span>
           </li>
         );

@@ -63,6 +63,7 @@ export function NotificationBell({ align = 'left' }) {
           className={cn(
             'absolute top-full z-50 mt-2 flex max-h-[min(32rem,80vh)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl',
             align === 'left' ? 'left-0' : 'right-0',
+            'max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:w-auto',
           )}
         >
           <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2.5">

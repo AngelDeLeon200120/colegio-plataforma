@@ -202,10 +202,10 @@ function AttendanceSheet({ sheet, courseId }) {
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        <span className="text-sm font-medium text-zinc-900 first-letter:uppercase">{longDate(activeDate)}</span>
-        {!dates.length && <span className="text-xs text-zinc-500">Esta semana no tiene días de clase en la unidad</span>}
-        {activeFuture && dates.length > 0 && <span className="text-xs text-zinc-500">Todavía no llega: se marca ese día</span>}
-        <Button size="sm" onClick={markAll} disabled={activeFuture}>
+        <span className="text-sm font-medium text-zinc-900 first-letter:uppercase max-sm:flex-1 max-sm:text-right max-sm:text-xs">{longDate(activeDate)}</span>
+        {!dates.length && <span className="text-xs text-zinc-500 max-sm:basis-full max-sm:text-center">Esta semana no tiene días de clase en la unidad</span>}
+        {activeFuture && dates.length > 0 && <span className="text-xs text-zinc-500 max-sm:basis-full max-sm:text-center">Todavía no llega: se marca ese día</span>}
+        <Button size="sm" className="max-sm:flex-1" onClick={markAll} disabled={activeFuture}>
           <CheckCheck className="size-4" /> Todos asistieron
         </Button>
         {activeSaved && (
@@ -219,19 +219,19 @@ function AttendanceSheet({ sheet, courseId }) {
             <Trash2 className="size-3.5" /> Quitar día
           </Button>
         )}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-3 max-sm:contents">
           {save.error ? (
-            <span role="alert" className="text-sm text-red-600">
+            <span role="alert" className="text-sm text-red-600 max-sm:order-last max-sm:basis-full max-sm:text-center">
               {save.error.message}
             </span>
           ) : dirty ? (
-            <span className="text-sm font-medium text-amber-700">Cambios sin guardar</span>
+            <span className="text-sm font-medium text-amber-700 max-sm:order-last max-sm:basis-full max-sm:text-center">Cambios sin guardar</span>
           ) : (
-            <span className="text-sm text-emerald-700" aria-live="polite">
+            <span className="text-sm text-emerald-700 max-sm:order-last max-sm:basis-full max-sm:text-center max-sm:empty:hidden" aria-live="polite">
               {notice}
             </span>
           )}
-          <Button variant="primary" onClick={onSave} loading={save.isPending} disabled={!dirty}>
+          <Button variant="primary" className="max-sm:flex-1" onClick={onSave} loading={save.isPending} disabled={!dirty}>
             Guardar asistencia
           </Button>
         </div>
@@ -242,7 +242,7 @@ function AttendanceSheet({ sheet, courseId }) {
         <span className="max-w-56 truncate text-sm font-medium text-zinc-900">
           {activeStudent.lastName}, {activeStudent.firstName}
         </span>
-        <span className="text-xs text-zinc-500">{formatDate(activeDate, { day: 'numeric', month: 'short' })}</span>
+        <span className="text-xs text-zinc-500 max-sm:hidden">{formatDate(activeDate, { day: 'numeric', month: 'short' })}</span>
         <input
           ref={noteRef}
           value={activeNote}

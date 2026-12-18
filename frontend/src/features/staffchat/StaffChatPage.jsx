@@ -205,7 +205,7 @@ export function StaffChatPage() {
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="text-lg text-zinc-900">Sala de docentes</h1>
-          <p className="truncate text-xs text-zinc-500">Administración y todos los docentes del colegio · solo el personal la ve</p>
+          <p className="truncate text-xs text-zinc-500 max-sm:hidden">Administración y todos los docentes del colegio · solo el personal la ve</p>
         </div>
         <button
           type="button"
@@ -215,6 +215,9 @@ export function StaffChatPage() {
         >
           <Users className="size-3.5" /> {members.length} {members.length === 1 ? 'miembro' : 'miembros'}
         </button>
+        <p className="basis-full text-center text-[11px] leading-snug text-balance text-zinc-500 sm:hidden">
+          Administración y todos los docentes del colegio · solo el personal la ve
+        </p>
       </header>
 
       {showMembers && me.role === 'ADMIN' && <RosterPanel />}
@@ -257,7 +260,8 @@ export function StaffChatPage() {
           </div>
         )}
         {data && messages.length === 0 && (
-          <p className="py-16 text-center text-sm text-zinc-500">Aún no hay mensajes. Escribe el primero para todo el personal.</p>
+          <p className="py-16 text-center text-sm text-zinc-500 max-sm:px-2 max-sm:text-xs">Aún no hay mensajes.
+ Escribe el primero para todo el personal.</p>
         )}
 
         <ol className="space-y-1">

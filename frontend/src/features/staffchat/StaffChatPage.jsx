@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuthStore } from '@/features/auth/store';
 import { cn } from '@/lib/cn';
-import { CHAT_EXTENSIONS, DropOverlay, FileTypeHints, MessageAttachments, PendingFiles, checkFiles } from './Attachments';
+import { CHAT_EXTENSIONS, DropOverlay, FileTypeHints, MessageAttachments, PendingFiles, checkFiles, isVideo } from './Attachments';
 import {
   useDeleteStaffMessage,
   useMarkStaffChatRead,
@@ -283,6 +283,7 @@ export function StaffChatPage() {
             previousAuthor = message.author.id;
             const mine = message.author.id === me.id;
             const canDelete = !message.deleted && (mine || canModerate);
+            const hasVideo = !message.deleted && Boolean(message.attachments?.some(isVideo));
             return (
               <li key={message.id}>
                 {newDay && (
@@ -296,7 +297,13 @@ export function StaffChatPage() {
                   <span className={cn('w-8 shrink-0', mine && 'max-sm:hidden')}>
                     {!grouped && !mine && <Avatar firstName={message.author.firstName} lastName={message.author.lastName} size="sm" />}
                   </span>
-                  <div className={cn('flex max-w-[78%] min-w-0 flex-col max-sm:max-w-[85%]', mine && 'items-end')}>
+                  <div
+                    className={cn(
+                      'flex max-w-[78%] min-w-0 flex-col',
+                      hasVideo ? 'max-sm:max-w-full max-sm:flex-1' : 'max-sm:max-w-[85%]',
+                      mine && 'items-end',
+                    )}
+                  >
                     {!grouped && !mine && (
                       <p className="mb-0.5 text-xs text-zinc-500">
                         <span className="font-medium text-zinc-700">
@@ -305,8 +312,9 @@ export function StaffChatPage() {
                         {message.author.role === 'ADMIN' && <span className="ml-1 text-brand-700">· Administración</span>}
                       </p>
                     )}
-                    <div className={cn('flex items-end gap-1.5', mine && 'flex-row-reverse')}>
-                      <span className={cn('flex min-w-0 flex-col gap-1.5', mine && 'items-end')}>
+                    <div className={cn('flex items-end gap-1.5', hasVideo && 'max-sm:w-full max-sm:flex-wrap', mine && 'flex-row-reverse')}>
+                      <span className={cn('flex min-w-0 flex-col gap-1.5', hasVideo && 'max-sm:basis-full', mine && 'items-end')}>
+
                         {!message.deleted && <MessageAttachments attachments={message.attachments} mine={mine} />}
                         {(message.deleted || message.body) && (
                           <p

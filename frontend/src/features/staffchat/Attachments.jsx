@@ -33,7 +33,7 @@ export const MAX_BYTES = 50 * 1024 * 1024;
 
 const extensionOf = (name) => name.toLowerCase().split('.').pop();
 const isImage = (file) => ['png', 'jpg', 'jpeg', 'gif', 'webp'].includes(extensionOf(file.name));
-const isVideo = (file) => ['mp4', 'm4v', 'mov', 'webm'].includes(extensionOf(file.name));
+export const isVideo = (file) => ['mp4', 'm4v', 'mov', 'webm'].includes(extensionOf(file.name));
 
 /** Revisa los archivos elegidos; devuelve los válidos y el primer problema encontrado. */
 export function checkFiles(current, incoming) {
@@ -72,7 +72,7 @@ export function FileTypeHints({ onClick, disabled, className }) {
       className={cn('flex min-w-0 flex-1 items-center gap-1.5 text-zinc-300 disabled:opacity-50', className)}
     >
       {FILE_HINTS.map(({ label, glyph }) => (
-        <svg key={label} viewBox="0 0 28 30" className="h-6 w-5.5 shrink" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg key={label} viewBox="0 0 28 30" className="h-5 w-4.5 shrink" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M4 11v15a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8l-6-6" strokeWidth="1" />
           <path d="M20 2v6h6" strokeWidth="1" />
           <rect x="0" y="1" width="18" height="9" rx="1.5" fill="currentColor" stroke="none" />
@@ -166,7 +166,7 @@ function VideoAttachment({ file }) {
       </span>
     );
   return (
-    <span className="block max-w-sm">
+    <span className="block max-w-sm max-sm:w-full">
       <video
         src={url}
         controls
@@ -195,7 +195,8 @@ export function MessageAttachments({ attachments, mine }) {
   const videos = attachments.filter(isVideo);
   const others = attachments.filter((file) => !isImage(file) && !isVideo(file));
   return (
-    <span className={cn('flex flex-col gap-1.5', mine && 'items-end')}>
+    <span className={cn('flex max-w-full min-w-0 flex-col gap-1.5', videos.length > 0 && 'max-sm:w-full', mine && 'items-end')}>
+
       {images.length > 0 && (
         <span className={cn('grid gap-1.5', images.length > 1 && 'grid-cols-2')}>
           {images.map((file) => (
